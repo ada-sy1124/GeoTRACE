@@ -1,31 +1,35 @@
-GeoTRACE: Token Relevance Attribution through Coordinate Evidence
+# GeoTRACE: Token Relevance Attribution through Coordinate Evidence
 
 GeoTRACE identifies visual evidence associated with geolocation predictions in large vision-language models. It uses the geographic response to image perturbations to select and weight answer tokens, then maps these tokens back to image regions through continuous mask optimization.
 
-Perturbation area and geographic displacement
+## Perturbation area and geographic displacement
 
 On a Google Street View subset, larger random SAM-region perturbations generally produce greater displacement from the model's original location prediction. This observation motivates using geographic responses to identify relevant answer tokens.
 
 <img width="4153" height="1413" alt="distance_vs_area_en" src="https://github.com/user-attachments/assets/6110f6ab-339d-498e-90ed-da30fb71c065" />
 
-Distance from the original predicted location (km): mean on the left, median on the right.
+*Distance from the original predicted location (km): mean on the left, median on the right.*
 
-Method overview
+## Method overview
 
 <img width="8823" height="3549" alt="GeoTRACE-5" src="https://github.com/user-attachments/assets/56f3af0d-f809-44d6-9d76-3d21aa7f9c7a" />
 
 GeoTRACE samples combinations of SAM regions near a target area. For each perturbed image, the frozen model provides token support through teacher forcing and a location prediction through free generation. After removing the linear effect of perturbation area, we select tokens with positive covariance with geographic consistency and weight them by their correlation. The weighted tokens guide iGOS++ mask optimization.
 
-Quick start
+## Quick start
 
 Activate a CUDA-enabled PyTorch/Transformers environment that supports your backbone. From the repository root, install the supporting dependencies:
 
+```bash
 python -m pip install -r GeoToken_Weight/sources/v3/requirements.txt
 cd GeoScale
-Prepare an image list in JSONL format, e.g. {"image_path": "0001.jpg"}, and precomputed SAM masks at SAM_ROOT/0001/masks.npz (key masks, shape regions × height × width). Set the paths below to your local files. Prompts are configured in GeoScale/prompt.py.
+```
 
-This Qwen3-VL-8B example runs attribution and all evaluations. GeoTRACE uses fixed W1 weighting and RAW regularization; learning rate and regularization coefficients are specified once in MODEL_OPT.
+Prepare an image list in JSONL format, e.g. `{"image_path": "0001.jpg"}`, and precomputed SAM masks at `SAM_ROOT/0001/masks.npz` (key `masks`, shape `regions × height × width`). Set the paths below to your local files. Prompts are configured in `GeoScale/prompt.py`.
 
+This Qwen3-VL-8B example runs attribution and all evaluations. GeoTRACE uses fixed W1 weighting and RAW regularization; learning rate and regularization coefficients are specified once in `MODEL_OPT`.
+
+```bash
 unset MODEL_PATH
 OUT="$PWD/outputs"
 COMMON=(
@@ -47,19 +51,23 @@ CUDA_VISIBLE_DEVICES=0 python run.py \
   --core distance \
   --probe_count 32 --probe_area 0.20 --geo_length_km 50 \
   --output_dir "$OUT/Qwen8B_distance"
-Results include Token and Geo insertion/deletion AUC, native-mask insertion/deletion, strength-preserving grid shuffles, and the effective-area composite score. Visualizations and masks are in attribution/; per-image scores are in evaluation/; aggregate CSVs are in summary/.
+```
 
-Acknowledgments
+Results include Token and Geo insertion/deletion AUC, native-mask insertion/deletion, strength-preserving grid shuffles, and the effective-area composite score. Visualizations and masks are in `attribution/`; per-image scores are in `evaluation/`; aggregate CSVs are in `summary/`.
 
-GeoTRACE builds on RAW's LVLM adaptation and iGOS++ mask optimization. We also include adapted LLaVA-CAM, AttnLRP, and TAM baselines; their source repositories and adaptation details are recorded in GeoTC/SOURCES.json.
+## Acknowledgments
 
-Citation
+GeoTRACE builds on RAW's LVLM adaptation and iGOS++ mask optimization. We also include adapted LLaVA-CAM, AttnLRP, and TAM baselines; their source repositories and adaptation details are recorded in `GeoTC/SOURCES.json`.
+
+## Citation
 
 If you find GeoTRACE useful, please cite our paper. The final paper metadata will be added here; the entry below is a template, not a published reference.
 
+```bibtex
 @misc{geotrace,
   title  = {What Visual Evidence Guides Geolocation in Large Vision-Language Models?},
   author = {Siyuan Yuan},
   year   = {YEAR},
   url    = {PAPER_URL}
 }
+```
