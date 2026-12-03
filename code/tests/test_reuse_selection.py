@@ -64,7 +64,7 @@ class ReplayTests(unittest.TestCase):
         self.save_sample()
         self.args = SimpleNamespace(core='geo', model='qwen3',
                                     model_path='/new/cache/Qwen3-VL-8B-Instruct', probe_area=.2,
-                                    weight=1, normalize_token_loss=1, task_weight=68.,
+                                    weight=1, normalize_token_loss=0, task_weight=1.,
                                     exclude_first_n_tokens=0, exclude_coordinate_tokens=0,
                                     enable_thinking=0, output_dir=str(self.base/'new/attribution'),
                                     image_folder='/new/images', image_key='image_path', resume=False)
@@ -150,12 +150,14 @@ class ReplayTests(unittest.TestCase):
         directory = self.base/'resume'
         write(directory/'config.json', vars(self.args))
         resume.check_probe_resume(directory, self.args)
-        self.args.task_weight = 100.
-        with self.assertRaisesRegex(ValueError, 'task_weight'):
+        saved = dict(vars(self.args), normalize_token_loss=1, task_weight=68.)
+        write(directory/'config.json', saved)
+        with self.assertRaisesRegex(ValueError, 'Task objective changed'):
             resume.check_probe_resume(directory, self.args)
-        self.args.task_weight = 68.
-        self.args.normalize_token_loss = 0
-        with self.assertRaisesRegex(ValueError, 'normalize_token_loss'):
+        saved.update(normalize_token_loss=0, task_weight=1., lr=.06)
+        write(directory/'config.json', saved)
+        self.args.lr = .03
+        with self.assertRaisesRegex(ValueError, 'lr'):
             resume.check_probe_resume(directory, self.args)
 
     def test_corrupt_positions_ids_weights_fail_preflight(self):
@@ -171,17 +173,18 @@ class ReplayTests(unittest.TestCase):
 
     def test_w1_wn_w100_preserve_tokens_and_correlations(self):
         original = deepcopy(self.selection)
-        for normalize, n, total in [(0, 1., 2), (1, 68., 68.), (1, 66.5, 66.5), (1, 100., 100.)]:
-            self.args.normalize_token_loss, self.args.task_weight = normalize, n
-            result = restore_selection(self.args, self.space, self.reference, self.selection)
+        for normalize, n in [(0, 1.), (1, 68.), (1, 66.5), (1, 100.)]:
+            historical = dict(self.selection, normalize_token_loss=normalize, task_weight=n)
+            result = restore_selection(self.args, self.space, self.reference, historical)
             self.assertEqual(result['positions'], [0, 2])
             self.assertEqual(result['token_ids'], [10, 11, 12])
             self.assertEqual(result['weights'], [.2, .8])
-            self.assertEqual(result['task_coefficient_sum'], total)
-            self.assertEqual(result['task_weight'], n)
-            # Linear task/gradient coefficients change only by the requested scale.
-            coefficients = [total*w/sum(result['weights']) for w in result['weights']]
-            self.assertAlmostEqual(sum(coefficients), total)
+            self.assertEqual(result['task_coefficient_sum'], 2)
+            self.assertEqual(result['task_weight'], 1.)
+            self.assertEqual(result['normalize_token_loss'], 0)
+            coefficients = [2*w/sum(result['weights']) for w in result['weights']]
+            self.assertAlmostEqual(sum(coefficients), 2)
+            self.assertEqual(historical['task_weight'], n)
         self.assertEqual(self.selection, original)
 
     def test_plain_tf_keeps_full_prefix_and_all_eligible_tokens(self):
@@ -215,7 +218,6 @@ class ReplayTests(unittest.TestCase):
         args = parser.arguments(['--model_path', self.args.model_path, '--data_path', str(data_path),
                                  '--image_folder', '/new/images', '--output_dir', self.args.output_dir,
                                  '--reuse_selection_from', str(self.source), '--probe_area', '.2',
-                                 '--normalize_token_loss', '1', '--task_weight', '68',
                                  '--size', '32', '--iterations', '5'])
         tree = ast.parse((SOURCE/'main.py').read_text())
         run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
@@ -283,7 +285,7 @@ class ReplayTests(unittest.TestCase):
         target = json.loads((output/'tf_target.json').read_text())
         metrics = json.loads((output/'metrics.json').read_text())
         self.assertEqual(seen, dict(positions=[0,2], weights=[.2,.8]))
-        self.assertEqual(target['effective_coefficients'], [13.600000000000001,54.400000000000006])
+        self.assertEqual(target['effective_coefficients'], [.4, 1.6])
         self.assertEqual(metrics['reference_generation_calls'], 0)
         self.assertEqual(metrics['calibration_generation_calls'], 0)
         self.assertEqual(metrics['calibration_tf_forward_calls'], 0)
@@ -303,11 +305,11 @@ class RouteTests(unittest.TestCase):
             for representation in ('grid', 'sam'):
                 for core in ('distance', 'tf'):
                     args = runner.arguments(['--model', model, '--core', core, '--output_dir', '/tmp/new',
-                                             '--mask_type', representation, '--reuse_selection_from', '/tmp/old',
-                                             '--normalize_token_loss', '1', '--task_weight', '66.5'])
+                                             '--mask_type', representation, '--reuse_selection_from', '/tmp/old'])
                     native = parser.arguments(flags(runner.recipe(args)['parameters']))
                     self.assertEqual(native.reuse_selection_from, '/private/tmp/old' if Path('/tmp').resolve() == Path('/private/tmp') else '/tmp/old')
-                    self.assertEqual(native.task_weight, 66.5)
+                    self.assertEqual(native.task_weight, 1.)
+                    self.assertEqual(native.normalize_token_loss, 0)
                     self.assertEqual(native.mask_type, representation)
         for core in ('raw', 'tam', 'llavacam', 'attnlrp'):
             with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):

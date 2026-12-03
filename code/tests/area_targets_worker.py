@@ -7,6 +7,14 @@ from types import SimpleNamespace
 
 import numpy as np
 
+# This worker supplies synthetic distances and never calls the geodesic solver.
+# Fail if that assumption changes, while keeping the scheduling test CPU-only.
+def unexpected_geodesic(*args, **kwargs):
+    raise AssertionError('The synthetic area worker must not call WGS84')
+geo = SimpleNamespace(Geodesic=SimpleNamespace(WGS84=SimpleNamespace(Inverse=unexpected_geodesic)))
+sys.modules['geographiclib'] = SimpleNamespace(geodesic=geo)
+sys.modules['geographiclib.geodesic'] = geo
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'GeoToken_Weight/sources/v3'), str(ROOT/'GeoRound'), str(ROOT)]
 import shared
@@ -72,13 +80,12 @@ def main(root):
     args = SimpleNamespace(mode='area', core='geo', probe_areas=[.1,.25,.45,.6],
         probe_count=32, area_paths=4, area_step=.01, sam_masks_dir=str(root/'sam'),
         seed=42, weight=1, weight_mode='correlation', token_threshold=0.,
-        probe_area=.25, geo_length_km=50, normalize_token_loss=1, task_weight=100.,
+        probe_area=.25, geo_length_km=50, normalize_token_loss=0, task_weight=1.,
         exclude_coordinate_tokens=0, exclude_first_n_tokens=0)
     reference = dict(text='ABC', token_ids=[65,66,67,0], finished=True)
     space = SimpleNamespace(image=SimpleNamespace(size=(8,8)),
                             teacher=SimpleNamespace(processor=SimpleNamespace(tokenizer=Tokenizer())))
     calibration.ProbeEngine = Engine
-    calibration.save_probe_preview = lambda *args: None
     sample = root/'run'/'00040_image'
     _,totals = run_targets(args, None, space, reference, Path('image.jpg'), sample/'probes', [], 40)
     assert totals['status']=='area_measured' and totals['probes_per_area']==32
@@ -115,12 +122,19 @@ def main(root):
     assert read(sample.parent/'area_report/summary.json')['target_areas']==args.probe_areas
     excluded = aggregate_targets(sample.parent,args.probe_areas,selected_indices={0})
     assert all(row['measured_images']==0 for row in excluded)
-    # The legacy area scan still performs geographic-only measurements.
-    legacy = copy(args)
-    legacy.probe_areas, legacy.area_step = None, .25
-    _,summary = calibration.run_probes(legacy,None,space,reference,Path('image.jpg'),root/'legacy',[],40)
-    assert summary['status']=='area_measured' and summary['tf_forward_calls']==0
-    print('All target areas match standalone selection; 32 probes per area; legacy scan unchanged.')
+    # Appending target areas must preserve the completed selections and logs.
+    args.resume = True
+    original = (sample/'probes/area_0.1/observations.jsonl').read_bytes()
+    args.probe_areas = [.1,.2]
+    run_targets(args, None, space, reference, Path('image.jpg'), sample/'probes', [], 40)
+    assert (sample/'probes/area_0.1/observations.jsonl').read_bytes() == original
+    assert len((sample/'probes/area_0.2/observations.jsonl').read_text().splitlines()) == 32
+    # A failed partial target restarts, without appending duplicate observations.
+    (sample/'probes/area_0.2/area_metrics.json').unlink()
+    run_targets(args, None, space, reference, Path('image.jpg'), sample/'probes', [], 40)
+    assert len((sample/'probes/area_0.2/observations.jsonl').read_text().splitlines()) == 32
+    assert (sample/'probes/area_0.1/observations.jsonl').read_bytes() == original
+    print('Target probes match standalone selection; resume only fills missing areas.')
 
 
 if __name__=='__main__':

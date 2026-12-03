@@ -23,8 +23,7 @@ class Objective(PlainTF):
             if weights.shape != (len(self.target.positions),) or not torch.isfinite(weights).all() or not (weights > 0).all():
                 raise ValueError("Weights must be finite positive values aligned with scored positions")
             self.score_weights = weights.new_zeros(len(self.target.tokens))
-            total = task_coefficient_total(self.args, len(self.target.positions),
-                                           reference_count=self.reference_token_count)
+            total = task_coefficient_total(len(self.target.positions))
             self.score_weights[self.target.positions] = total*weights/weights.sum()
 
     def logprobs(self, image, tokens):

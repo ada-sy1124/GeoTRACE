@@ -56,8 +56,20 @@ def test_native_raw_parser_keeps_original_first_token_policy():
             '--image_folder', '/images', '--output_dir', '/out'])
         assert args.exclude_first_n_tokens == 1
         assert args.normalize_token_loss == 0
+        import pytest
+        for option, value in (('--weight', '0'), ('--weight_mode', 'correlation'),
+                              ('--normalize_token_loss', '1'), ('--task_weight', '100')):
+            with pytest.raises(SystemExit):
+                scope['arguments'](['--model_path', '/model', '--data_path', '/data',
+                    '--image_folder', '/images', '--output_dir', '/out', option, value])
     finally:
         sys.path[:] = previous
+
+
+def test_w1_actual_objective_and_image_gradients_match_weighted_raw_sum():
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, str(ROOT/'tests/token_sum_worker.py')], cwd=ROOT, check=True)
 
 
 def test_original_visual_selection_threshold_and_id_exclusions():

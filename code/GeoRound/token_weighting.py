@@ -1,17 +1,11 @@
-"""Shared geographic weights and optional legacy TF score normalization."""
-
-import math
+"""Fixed W1 objective: selected corr coefficients have mean one; TF/RAW sum."""
 
 
-def add_normalization_option(parser, default=None):
-    parser.add_argument('--normalize_token_loss', type=int, choices=(0, 1), default=default,
-                        help='1: task_weight times the (weighted) token mean; '
-                             '0: RAW sum, with weighted coefficients averaging one; '
-                             'task_weight is ignored in sum mode. Omitted keeps the entry default.')
-
-
-def parse_task_weight(value):
-    return float(value)
+def fixed_objective_metadata(core):
+    # Retain explicit historical field names in saved configs for resume checks.
+    # These are metadata constants, not command-line switches or runtime scales.
+    return dict(weight=int(core == 'geo'), weight_mode='correlation',
+                normalize_token_loss=0, task_weight=1.)
 
 
 def reference_token_count(reference, tokenizer):
@@ -19,20 +13,10 @@ def reference_token_count(reference, tokenizer):
     return sum(token not in special for token in reference['token_ids'])
 
 
-def task_coefficient_total(args, count, default_normalize=1, *, reference_count=None):
-    normalize = getattr(args, 'normalize_token_loss', default_normalize)
-    if normalize is None:
-        normalize = default_normalize
-    if not normalize:
-        return count
-    return getattr(args, 'task_weight', 100.)
+def task_coefficient_total(count):
+    return count
 
 
-def token_loss_reduction(args, default_normalize=1):
-    normalize = getattr(args, 'normalize_token_loss', default_normalize)
-    if normalize is None:
-        normalize = default_normalize
-    if not normalize:
-        return 'RAW token sum; weighted coefficients have mean one'
-    return 'task_weight times token mean'
+def token_loss_reduction():
+    return 'RAW token sum; weighted coefficients have mean one'
 

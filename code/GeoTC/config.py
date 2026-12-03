@@ -39,7 +39,7 @@ def arguments(argv=None):
     cam.add_argument('--cam_seed', type=int, help='Optional noise-only seed, combined with the original sample index')
     p.add_argument('--exclude_first_n_tokens', type=int, choices=(0,), default=0)
     a = p.parse_args(argv)
-    a.core, a.eval_token_mode = (a.method, 'all')
+    a.core = a.method
     a.size = a.size or 64
     a.dtype = a.dtype or ('float16' if a.model == 'llava_next' else 'bfloat16')
     a.attribution_only = True

@@ -5,16 +5,13 @@ import shlex
 import subprocess
 import sys
 
-from recipes import WORKSPACE, MODELS, PROJECTS, baseline_recipe, candidate_recipe, constant, flags
+from recipes import WORKSPACE, MODELS, PROJECTS, OPTIMIZER_KEYS, baseline_recipe, candidate_recipe, constant, flags
 from backbone_options import EXTENDED_MODELS, add_backbone_options, backbone_values
 from sample_range import add_start_option, add_random_option, nonnegative
 from prompt_runtime import reference_token_limit
-from token_weighting import add_normalization_option
-from regularization_options import add_adaptive_options, adaptive_values
 
-FLOAT_OVERRIDES = ('lr', 'L1', 'L2', 'L3', 'momentum', 'gamma', 'probe_area', 'geo_length_km', 'task_weight')
+FLOAT_OVERRIDES = ('lr', 'L1', 'L2', 'L3', 'momentum', 'gamma', 'probe_area', 'geo_length_km')
 INT_OVERRIDES = ('size', 'iterations', 'ig_iter', 'probe_count')
-RAW_OVERRIDES = ('size', 'iterations', 'ig_iter', 'lr', 'momentum', 'L1', 'L2', 'L3', 'gamma')
 
 
 def arguments(argv=None):
@@ -22,11 +19,7 @@ def arguments(argv=None):
     p.add_argument('--model', choices=MODELS, required=True)
     p.add_argument('--core', choices=('distance', 'tf', 'raw', 'llavacam', 'attnlrp', 'tam'), required=True)
     p.add_argument('--output_dir', required=True)
-    p.add_argument('--method', choices=('iGOS+', 'iGOS++'), default='iGOS+')
-    p.add_argument('--weight', type=int, choices=(0, 1), default=None,
-                   help='Distance: 0 hard selection, 1 corr (default); TF and native baselines ignore this option')
-    add_normalization_option(p, default=1)
-    add_adaptive_options(p)
+    p.add_argument('--method', choices=('iGOS++',), default='iGOS++')
     p.add_argument('--regularizer', '--regularization', choices=('raw',), default='raw')
     p.add_argument('--mask_type', choices=('grid', 'sam'), default='grid',
                    help='Distance/TF SAM updates divide total gradients by region pixel fraction; grid is unchanged')
@@ -73,10 +66,6 @@ def arguments(argv=None):
     args = p.parse_args(argv)
     if args.reuse_selection_from and args.core not in ('distance', 'tf'):
         p.error('reuse_selection_from is for distance/matched TF; native baselines retain their own targets')
-    if args.adaptive_regularization and args.core not in ('distance', 'tf'):
-        p.error('adaptive_regularization is supported by distance and matched TF, not native baselines')
-    if args.adaptive_regularization and args.gamma is not None and args.gamma < 0:
-        p.error('adaptive regularization requires gamma >= 0')
     return args
 
 
@@ -87,20 +76,15 @@ def recipe(args):
         device_map=args.device_map, attn_implementation=args.attn_implementation, seed=args.seed,
         start_sample=args.start_sample, max_samples=args.max_samples, random_samples=args.random_samples,
         max_new_tokens=reference_token_limit(args), eval_grid_size=args.eval_grid_size, eval_steps=args.eval_steps)
-    if model['model'] in EXTENDED_MODELS or (model['model'] == 'gemma3' and args.gemma_pan_and_scan is not None):
-        common.update(backbone_values(args))
+    common.update(backbone_values(args))
     if args.core in ('distance', 'tf'):
         job = candidate_recipe(args, common)
         parameters = job['parameters']
-        weight = (1 if args.weight is None else args.weight) if args.core == 'distance' else 0
-        parameters.update(method='iGOS++', weight=weight, weight_mode='correlation',
-            probe_sides='deletion', probe_area_mode='target', exclude_first_n_tokens=0,
-            exclude_coordinate_tokens=args.exclude_coordinate_tokens,
-            normalize_token_loss=args.normalize_token_loss)
-        parameters.update(adaptive_values(args))
+        parameters.update(probe_sides='deletion', probe_area_mode='target', exclude_first_n_tokens=0,
+            exclude_coordinate_tokens=args.exclude_coordinate_tokens)
         if args.reuse_selection_from:
             parameters['reuse_selection_from'] = str(Path(args.reuse_selection_from).expanduser().resolve())
-        for key in (*FLOAT_OVERRIDES, *INT_OVERRIDES):
+        for key in ('probe_area', 'geo_length_km', 'probe_count'):
             if getattr(args, key) is not None:
                 parameters[key] = getattr(args, key)
     else:
@@ -111,13 +95,12 @@ def recipe(args):
         parameters.update(exclude_first_n_tokens=(1 if args.core == 'raw' else 0))
         if args.core == 'llavacam':
             parameters.update(cam_layer=args.cam_layer, cam_samples=args.cam_samples, cam_seed=args.cam_seed)
-        if args.core == 'raw':
-            for key in RAW_OVERRIDES:
-                if getattr(args, key) is not None:
-                    parameters[key] = getattr(args, key)
     if args.probe_max_new_tokens is not None and args.core in ('distance', 'tf'):
         parameters['probe_max_new_tokens'] = args.probe_max_new_tokens
     if args.core in ('distance', 'tf', 'raw'):
+        for key in OPTIMIZER_KEYS:
+            if getattr(args, key) is not None:
+                parameters[key] = getattr(args, key)
         parameters['record_updates'] = args.record_updates
     parameters['output_dir'] = str(Path(args.output_dir).resolve())
     if args.model_path:
@@ -132,8 +115,13 @@ def main(argv=None):
     job = recipe(args)
     if 'prompt_file' in job['parameters'] and not args.dry_run:
         path = Path(job['parameters']['prompt_file'])
+        prompt = constant(WORKSPACE/'GeoScale/prompt.py', 'GEO_PROMPT')
+        if args.resume and path.exists() and path.read_text(encoding='utf-8') != prompt:
+            raise ValueError('Attribution prompt changed; use a new output directory. '
+                             'The saved natural_prompt.txt has not been modified.')
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(constant(WORKSPACE/'GeoScale/prompt.py', 'GEO_PROMPT'), encoding='utf-8')
+        if not path.exists() or not args.resume:
+            path.write_text(prompt, encoding='utf-8')
     command = [sys.executable, '-u', str(WORKSPACE/job['entry']), *flags(job['parameters'])]
     if args.resume:
         command.append('--resume')

@@ -1,4 +1,4 @@
-"""Separate components, paired common samples, coverage and computation costs."""
+"""Compare saved results on Distance's sample set; no manual sample range."""
 import argparse
 import csv
 from collections import defaultdict
@@ -7,7 +7,6 @@ from statistics import mean
 import math
 
 from originals import read, write
-from sample_range import includes, add_start_option, nonnegative
 from scoring import LEGACY_TOKEN_AUC_SCORING
 
 SCORES = ("Geo_I", "Geo_D", "Token_I", "Token_D",
@@ -47,24 +46,35 @@ def csv_file(path, rows):
         writer.writerows(rows)
 
 
-def report(inputs, output, start_sample=0, max_samples=0):
+def report(inputs, output):
     output = Path(output)
+    experiments, distance_samples = [], {}
+    for root in map(Path, inputs):
+        metadata = read(root/'experiment.json') if (root/'experiment.json').exists() else {}
+        files = [(path, read(path)) for path in sorted(root.glob('evaluation/*/scores.json'))]
+        experiments.append((root, files))
+        core = metadata.get('core') or next((row.get('core') for _, rows in files
+                                            for row in rows if row.get('core')), None)
+        is_distance = core in ('distance', 'geo') if core else 'distance' in root.name.lower()
+        if is_distance:
+            per_model = defaultdict(set)
+            for _, rows in files:
+                for row in rows:
+                    per_model[(row['model'], row.get('mask_type'))].add(row['sample'])
+            for key, ids in per_model.items():
+                # With several Distance runs, the first input defines the cohort.
+                distance_samples.setdefault(key, ids)
     groups = defaultdict(list)
     samples, costs = [], []
     token_versions = defaultdict(set)
-    for root in map(Path, inputs):
-        if not (root / "experiment.json").exists():
-            continue
-        metadata = read(root / "experiment.json")
-        selected_indices = set(metadata['sample_indices']) if metadata.get('random_samples', 0) else None
-        for path in sorted(root.glob("evaluation/*/scores.json")):
-            index = int(path.parent.name.split('_')[0])
-            # Random runs summarize their recorded cohort, including indices
-            # beyond max_samples; unrelated cached samples stay out.
-            if (index not in selected_indices if selected_indices is not None else
-                    not includes(index, start_sample, max_samples)):
-                continue
-            for value in read(path):
+    for root, files in experiments:
+        for path, values in files:
+            included = False
+            for value in values:
+                ids = distance_samples.get((value['model'], value.get('mask_type')))
+                if ids is not None and value['sample'] not in ids:
+                    continue
+                included = True
                 value = {k: v for k, v in value.items() if not k.startswith("Token_full")}
                 row = dict(experiment=root.name, **value)
                 row.setdefault('token_auc_scoring', LEGACY_TOKEN_AUC_SCORING)
@@ -73,7 +83,7 @@ def report(inputs, output, start_sample=0, max_samples=0):
                 groups[(row["model"], row.get("mask_type"), row["tau"], row["p"], root.name)].append(row)
                 samples.append(row)
             cost_file = path.parent / "costs.json"
-            if cost_file.exists():
+            if included and cost_file.exists():
                 costs.append(dict(experiment=root.name, sample=path.parent.name, **read(cost_file)))
     for key, versions in token_versions.items():
         if len(versions) > 1:
@@ -134,9 +144,7 @@ def report(inputs, output, start_sample=0, max_samples=0):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    add_start_option(p)
-    p.add_argument('--max_samples', type=nonnegative, default=0)
     p.add_argument("--inputs", nargs="+", required=True)
     p.add_argument("--output", default="comparison")
     a = p.parse_args()
-    report(a.inputs, a.output, a.start_sample, a.max_samples)
+    report(a.inputs, a.output)

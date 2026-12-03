@@ -188,7 +188,7 @@ def test_invalid_region_geometry_fails_before_updates(areas):
 def test_resume_rejects_old_sam_but_allows_new_sam_and_old_grid(tmp_path, core):
     args = SimpleNamespace(resume=True, mode='attribute', core=core,
                            probe_answer_mode='coordinate', probe_max_new_tokens=64)
-    config = dict(mask_type='sam', probe_answer_mode='coordinate', probe_max_new_tokens=64)
+    config = dict(mask_type='sam', probe_answer_mode='coordinate', probe_max_new_tokens=64, normalize_token_loss=0)
     path = tmp_path/'config.json'
     path.write_text(json.dumps(config))
     with pytest.raises(ValueError, match='Mask update metric changed'):
@@ -198,7 +198,7 @@ def test_resume_rejects_old_sam_but_allows_new_sam_and_old_grid(tmp_path, core):
     resume.check_probe_resume(tmp_path, args, mask_update_metric='region_pixel_fraction')
     with pytest.raises(ValueError, match='Mask update metric changed'):
         resume.check_probe_resume(tmp_path, args, mask_update_metric='euclidean')
-    config = dict(mask_type='grid', probe_answer_mode='coordinate', probe_max_new_tokens=64)
+    config = dict(mask_type='grid', probe_answer_mode='coordinate', probe_max_new_tokens=64, normalize_token_loss=0)
     path.write_text(json.dumps(config))
     resume.check_probe_resume(tmp_path, args, mask_update_metric='euclidean')
     args.mode = 'area'

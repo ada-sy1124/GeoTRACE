@@ -28,17 +28,14 @@ from update_diagnostics import UpdateRecorder
 
 def arguments(argv=None):
     sys.path.append(str(Path(__file__).resolve().parents[3] / 'GeoRound'))
-    from sample_range import add_start_option, add_random_option
+    from sample_range import add_start_option, add_random_option, nonnegative
     from backbone_options import EXTENDED_MODELS, add_backbone_options
-    from token_prefix import add_prefix_option
-    from token_weighting import parse_task_weight
+    from recipes import apply_optimization_defaults
     from blur_baseline import add_options as add_blur_options
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     add_start_option(p)
     add_random_option(p)
-    p.add_argument('--normalize_token_loss', type=int, choices=(0,), default=0)
     add_blur_options(p)
-    p.add_argument('--task_weight', type=float, default=100.0, help='Normalized TF multiplier: number or half the full reference token count (half); ignored when normalize_token_loss=0')
     p.add_argument('--model_path', required=True)
     p.add_argument('--model', choices=('llava_next', 'qwen3', 'qwen25', 'gemma3', *EXTENDED_MODELS), default='llava_next')
     p.add_argument('--dtype', choices=('float16', 'bfloat16', 'float32'))
@@ -51,30 +48,31 @@ def arguments(argv=None):
     p.add_argument('--attribution_only', action='store_true')
     p.add_argument('--prompt_file', help='Task prompt override; no change to raw selection/optimization')
     p.add_argument('--resume', action='store_true', help='Skip samples with an overlay; remove and restart the rest')
-    p.add_argument('--max_samples', type=int, default=10)
+    p.add_argument('--max_samples', type=nonnegative, default=10)
     p.add_argument('--max_new_tokens', type=int, default=512)
-    p.add_argument('--reference_only', action='store_true')
-    add_prefix_option(p, default=1)
+    p.add_argument('--exclude_first_n_tokens', type=int, choices=(1,), default=1)
     p.add_argument('--core', choices=('raw',), default='raw')
-    p.add_argument('--method', choices=('iGOS+', 'iGOS++'), default='iGOS+')
-    p.add_argument('--token_selection', choices=('source',), default='source', help='source reproduces local utils.py slicing/ID exclusions; paper uses RawGeo paper selection.')
+    p.add_argument('--method', choices=('iGOS++',), default='iGOS++')
+    p.add_argument('--token_selection', choices=('source',), default='source', help='Fixed official RAW slicing and token exclusions.')
     p.add_argument('--mask_type', choices=('grid', 'sam'), default='grid')
     p.add_argument('--sam_masks_dir')
-    p.add_argument('--size', type=int, default=32)
-    p.add_argument('--iterations', type=int, default=5)
-    p.add_argument('--ig_iter', type=int, default=5)
-    p.add_argument('--lr', type=float, default=10.0)
-    p.add_argument('--momentum', type=float, default=3.0)
-    p.add_argument('--L1', type=float, default=0.1)
-    p.add_argument('--L2', type=float, default=1.0)
-    p.add_argument('--L3', type=float, default=20.0)
-    p.add_argument('--gamma', type=float, default=0.2)
+    p.add_argument('--size', type=int)
+    p.add_argument('--iterations', type=int)
+    p.add_argument('--ig_iter', type=int)
+    p.add_argument('--lr', type=float)
+    p.add_argument('--momentum', type=float)
+    p.add_argument('--L1', type=float)
+    p.add_argument('--L2', type=float)
+    p.add_argument('--L3', type=float)
+    p.add_argument('--gamma', type=float)
     p.add_argument('--record_updates', action='store_true')
     p.add_argument('--eval_grid_size', type=int, default=32, help='Auxiliary Geo-Pred/Geo-GT grid; not raw del/ins')
     p.add_argument('--eval_steps', type=int, default=10, help='Auxiliary Geo-Pred/Geo-GT intervals; raw del/ins uses source batches')
     p.add_argument('--seed', type=int, default=42)
     add_backbone_options(p)
     args = p.parse_args(argv)
+    apply_optimization_defaults(args)
+    args.normalize_token_loss, args.task_weight = 0, 1.
     if args.dtype is None:
         args.dtype = 'float16' if args.model == 'llava_next' else 'bfloat16'
     if args.model == 'llava_next' and args.dtype != 'float16':
@@ -93,15 +91,15 @@ def run(args):
     from token_prefix import prefix_metadata
     from token_weighting import task_coefficient_total, reference_token_count, token_loss_reduction
     prefix = prefix_metadata(getattr(args, 'exclude_first_n_tokens', None), args.token_selection)
-    normalized = bool(getattr(args, 'normalize_token_loss', 0))
-    task_weight = getattr(args, 'task_weight', 100.0)
-    reduction = token_loss_reduction(args, default_normalize=0)
+    reduction = token_loss_reduction()
     task_prompt = Path(args.prompt_file).read_text(encoding='utf-8') if getattr(args, 'prompt_file', None) else GEO_PROMPT
     sys.path.append(str(Path(__file__).resolve().parents[2]))
-    from resume import save_run_metadata, skip_sample
+    from resume import check_optimizer_resume, save_run_metadata, skip_sample
     root = Path(args.output_dir)
+    args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
     if (root / 'config.json').exists() and (not args.resume):
         raise FileExistsError(f'{root} already contains an experiment; use --resume or a new directory')
+    check_optimizer_resume(root, args, prompt=task_prompt)
     root.mkdir(parents=True, exist_ok=True)
     seed_all(args.seed)
     model, processor, adapter_type = load(args)
@@ -112,7 +110,7 @@ def run(args):
     dual = args.method == 'iGOS++'
     optimizer_name = 'iGOS_pp' if dual else 'iGOS_p'
     optimization_calls = (4 if dual else 2) * args.iterations * args.ig_iter
-    config = dict(vars(args), prompt=task_prompt, optimizer=f'copied_raw_{optimizer_name}_NAG', initialization='retention=1', selection='last_iterate', score_reduction=reduction, noise_std=0.2, spatial_regularizer='original_btv', model_input_adapter='native processors; OneVision crops grouped as one image; tuple unpack fix', **prefix, token_exclusions=raw['special_ids'] if args.token_selection == 'source' else 'model_special_ids', evaluation_protocol='token_and_reference_geo_auc_v1', coordinate_prompt=GEO_EVAL_PROMPT, coordinate_max_new_tokens=geographic_settings(args, 'evaluation')[1], geographic_reference='independent coordinate-only generation on original image', del_ins_protocol=RAW_PROTOCOL, del_ins_evaluation='original raw metric on size grid; fixed raw-selected tokens for raw and matched TF', Geo_Pred='ordinary TF exp(mean(log p)) over original non-special answer tokens', Geo_GT='coordinate-only consistency relative to coordinate-only reference; NOT ground truth', torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, image_processor=image_processor_config(processor.image_processor), source_hashes={str(p.relative_to(local)): hashlib.sha256(p.read_bytes()).hexdigest() for p in [*local.glob('*.py'), local / 'llava_next/model/llava_arch.py']})
+    config = dict(vars(args), prompt=task_prompt, optimizer=f'copied_raw_{optimizer_name}_NAG', initialization='retention=1', selection='last_iterate', score_reduction=reduction, noise_std=0.2, spatial_regularizer='original_btv', model_input_adapter='native processors; OneVision crops grouped as one image; tuple unpack fix', **prefix, token_exclusions=raw['special_ids'] if args.token_selection == 'source' else 'model_special_ids', evaluation='Post-hoc GeoScale evaluation; authoritative protocol and token set are saved in experiment.json and evaluation/*/targets.json', torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, image_processor=image_processor_config(processor.image_processor), source_hashes={str(p.relative_to(local)): hashlib.sha256(p.read_bytes()).hexdigest() for p in [*local.glob('*.py'), local / 'llava_next/model/llava_arch.py']})
     save_run_metadata(root / 'config.json', config, args.resume)
     with Path(args.data_path).open() as handle:
         data = [json.loads(line) for line in handle if line.strip()]
@@ -136,8 +134,6 @@ def run(args):
         print(f'{directory.name}: reference; core={args.core} mask_type={args.mask_type}', flush=True)
         reference, _ = native.generate(x)
         reference_count = reference_token_count(reference, processor.tokenizer)
-        if normalized:
-            task_weight = task_coefficient_total(args, 0, default_normalize=0, reference_count=reference_count)
         reference = dict(reference, coordinate_valid=reference['valid'], valid=bool(reference['finished'] and target_tokens(reference, args.token_selection, getattr(args, 'exclude_first_n_tokens', None))))
         write_json(directory / 'reference.json', dict(reference, prompt=task_prompt, image_path=str(path)))
         row = dict(sample_id=sample.get('id', directory.name), image_path=str(path), core=args.core, method=args.method, mask_type=args.mask_type, token_selection=args.token_selection, reference_valid=reference['valid'], reference_token_count=reference_count, task_weight=args.task_weight)
@@ -169,7 +165,7 @@ def run(args):
         branches = [] if dual else None
         raw['integrated_gradient'] = native.integrated_gradient
         print(f'{directory.name}: {args.method}; {len(positions)} selected tokens; {args.iterations} fixed updates', flush=True)
-        row['task_coefficient_sum'] = task_coefficient_total(args, len(positions), default_normalize=0, reference_count=reference_count)
+        row['task_coefficient_sum'] = task_coefficient_total(len(positions))
         if regions is None:
             result = raw[optimizer_name](args, model, args.model, torch.ones(1, 1, args.size, args.size, device=device), x, b, label, size=args.size, iterations=args.iterations, ig_iter=args.ig_iter, L1=args.L1, L2=args.L2, L3=args.L3, lr=args.lr, opt='NAG', positions=positions, resolution=teacher.resolution, update_observer=observer, update_observers=observers, branch_observer=(lambda d, i: branches.extend((d, i))) if dual else None)
             masks = 1 - raw['upscale'](result[0].detach(), x, teacher.resolution)

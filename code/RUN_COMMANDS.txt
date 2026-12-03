@@ -1,16 +1,10 @@
-# 第一段：公共参数（Bash）。默认30样本；首轮可改为10。
-# 随机抽样：在 COMMON 中添加 --random_samples 30；复用 --seed 42。
-# 启用后从整个数据集抽样，忽略 start_sample/max_samples；不传则按顺序运行。
-# area.py、各算法及单独评价都传同一 COMMON；report.py 自动读取保存的抽样编号。
-# 统一评价默认含16次32×32强度分布打乱和有效面积相加分数，无需单独运行工具。
-# 如需改次数，在run.py命令上加 --num_random 8；网格默认 --random_grid_size 32。
-# 这两个是评价参数，不影响归因。原生简表：summary/native_comparison.csv。
 
+# 第一段：公共参数
 
-cd "/root/autodl-tmp/GeoToken_FinalRun_1/GeoScale"
+cd "/root/autodl-tmp/code/GeoScale"
 unset MODEL_PATH
 export HF_ENDPOINT=https://hf-mirror.com
-OUT="$PWD/outputs_formal_v2"
+OUT="$PWD/outputs_formal_w1"
 COMMON=(
   --model_cache /root/autodl-tmp/model_cache
   --data_path /root/autodl-tmp/train.jsonl
@@ -18,226 +12,24 @@ COMMON=(
   --image_folder /root/autodl-tmp/GSV/geolocation-inference-dataset/imgs_final_v1
   --sam_masks_dir /root/autodl-tmp/GSV/geolocation-inference-dataset/imgs_final_v1_sam2
   --mask_type grid
-  --start_sample 0 --max_samples 30
+  --start_sample 0 
+  --max_samples 30
   --seed 42 --eval_grid_size 32 --eval_steps 10
   --taus 25 50 100 200 --p 2
+  --num_random 16 --random_grid_size 32
   --resume
 )
 OPT=(
   --method iGOS++ --regularizer raw
-  --size 64 --iterations 10 --ig_iter 10
-  --task_weight 100 --momentum 5 --L2 0.01 --gamma 0.2
+  --size 32 --iterations 5 --ig_iter 10
+  --momentum 5 --gamma 0.2
   --probe_mask_type sam --probe_count 32
   --probe_area_mode target --probe_sides deletion --geo_length_km 50
+  --record_updates
 )
 
 
 
-
-
-# 第二段：只选本次要跑的一个模型块。路径按实际下载目录修改。
-# Qwen3-VL-8B
-conda activate /root/autodl-tmp/conda_envs/IGOS
-MODEL=Qwen8B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/modelscope/models/Qwen--Qwen3-VL-8B-Instruct/snapshots/master
-  --dtype bfloat16 --attn_implementation sdpa
-)
-MODEL_OPT=(--lr 0.06 --L1 80 --L3 4000)
-AREA=0.20
-
-
-# Qwen3-VL-32B：沿用本系列参数，面积待校准。
-conda activate /root/autodl-tmp/conda_envs/IGOS
-MODEL=Qwen32B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/modelscope/models/Qwen--Qwen3-VL-32B-Instruct/snapshots/master
-  --dtype bfloat16 --attn_implementation sdpa
-)
-MODEL_OPT=(--lr 0.06 --L1 80 --L3 4000)
-AREA=0.20
-
-
-# Gemma3-12B
-conda activate /root/autodl-tmp/conda_envs/IGOS
-MODEL=Gemma12B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/gemma-3-12b-it
-  --dtype bfloat16 --attn_implementation sdpa
-)
-MODEL_OPT=(--lr 0.025 --L1 200 --L3 12000)
-AREA=0.20
-
-
-# Gemma3-27B：沿用本系列参数，面积待校准。
-conda activate /root/autodl-tmp/conda_envs/IGOS
-MODEL=Gemma27B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/gemma-3-27b-it
-  --dtype bfloat16 --attn_implementation sdpa
-)
-MODEL_OPT=(--lr 0.025 --L1 200 --L3 12000)
-AREA=0.20
-
-
-# LLaVA-OneVision-7B：保留 float16。
-conda activate /root/autodl-tmp/conda_envs/RAW_OV
-MODEL=OV7B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/llava-onevision-qwen2-7b-ov
-  --dtype float16 --attn_implementation sdpa
-)
-MODEL_OPT=(--lr 0.3 --L1 10 --L3 1000)
-AREA=0.40
-
-
-# Mistral-Small-3.2-24B
-conda activate /root/autodl-tmp/conda_envs/GEOSCALE_NEW
-MODEL=Mistral32_24B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/modelscope/models/mistralai--Mistral-Small-3.2-24B-Instruct-2506/snapshots/master
-  --dtype bfloat16 --attn_implementation sdpa
-)
-MODEL_OPT=(--lr 0.06 --L1 80 --L3 4000)
-AREA=0.25
-
-
-# InternVL3.5-8B：如果下载目录名带Instruct，修改这里的model_path即可。
-conda activate /root/autodl-tmp/conda_envs/GEOSCALE_IVL
-MODEL=InternVL35_8B
-BACKBONE=(
-  --min_image_tiles 4
-  --max_image_tiles 4
-  --model_path /root/autodl-tmp/model_cache/modelscope/models/OpenGVLab--InternVL3_5-8B-Instruct/snapshots/master
-  --dtype bfloat16 --attn_implementation eager
-)
-MODEL_OPT=(--lr 0.06 --L1 80 --L3 4000)
-AREA=0.20
-
-
-
-
-
-
-TARGET="$OUT/${MODEL}_distance_L50/attribution"
-# 以下 RAW 使用任务适配参数，不是官方 README 原参数。
-# L2=0.1 明写原命令实际采用的默认值；如需匹配主算法正则，手动改为0.01。
-# RAW 自动保留官方首token剔除；distance/TF与其它baseline保留首token。
-RAW_OPT=(--method iGOS++ --regularizer raw --size 64 --iterations 10 --ig_iter 10
-         --momentum 5 --L2 0.1 --gamma 0.2)
-
-# 1. 主算法：distance L50 + corr
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --exclude_coordinate_tokens 0 \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" "${OPT[@]}" "${MODEL_OPT[@]}" \
-  --core distance --weight 1 --probe_area "$AREA" \
-  --output_dir "$OUT/${MODEL}_distance_L50" \
-&& \
-# 2. 匹配纯TF消融。除目标外，参数与主算法完全相同。
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" "${OPT[@]}" "${MODEL_OPT[@]}" \
-  --core tf --weight 0 --probe_area "$AREA" --selection_from "$TARGET" \
-  --output_dir "$OUT/${MODEL}_tf" \
-&& \
-# 3. RAW 官方视觉筛选/优化核心，使用上述任务适配参数。
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" "${RAW_OPT[@]}" "${MODEL_OPT[@]}" \
-  --core raw --selection_from "$TARGET" \
-  --output_dir "$OUT/${MODEL}_raw" \
-&& \
-# 4. LLaVA-CAM：EAGLE逐次归一化后平均。层数/次数应填入校准确定的设置。
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
-  --core llavacam --cam_layer 0 --cam_samples 50 --selection_from "$TARGET" \
-  --output_dir "$OUT/${MODEL}_llavacam" \
-&& \
-# 5. AttnLRP：官方传播规则，整句logit求和及视觉token映射。
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
-  --core attnlrp --selection_from "$TARGET" \
-  --output_dir "$OUT/${MODEL}_attnlrp" \
-&& \
-# 6. TAM：官方逐token算法，保留原有整句平均后min-max任务适配，无通用开关。
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
-  --core tam --selection_from "$TARGET" \
-  --output_dir "$OUT/${MODEL}_tam" \
-&& \
-# 汇总：不会重新运行模型；四个尺度分开给出。
-python report.py \
-  --start_sample 0 --max_samples 30 \
-  --inputs \
-    "$OUT/${MODEL}_distance_L50" \
-    "$OUT/${MODEL}_tf" \
-    "$OUT/${MODEL}_raw" \
-    "$OUT/${MODEL}_llavacam" \
-    "$OUT/${MODEL}_attnlrp" \
-    "$OUT/${MODEL}_tam" \
-  --output "$OUT/comparison_${MODEL}"
-
-
-
-
-
-# 面积校准：每个模型同一批随机50张；每图每面积32次完整筛选，不优化最终mask。
-CUDA_VISIBLE_DEVICES=0 python area.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
-  --random_samples 50 --seed 42 \
-  --probe_areas 0.10 0.20 0.25 0.30 0.40 0.45 0.50 0.60 \
-  --probe_count 32 --geo_length_km 50 \
-  --output_dir "$PWD/area_targets32/$MODEL"
-
-# 单独重评价本次生成的distance结果：无需input_dir，也不会重跑归因。
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
-  --core distance --phase evaluation \
-  --output_dir "$OUT/${MODEL}_distance_L50"
-
-# SAM归因表示：公共参数改为--mask_type sam，并另设OUT="$PWD/outputs_final_sam"。
-# 重设TARGET后，分别执行上面的distance和TF；不要混到grid的消融结果中。
-# 各命令可独立改CUDA_VISIBLE_DEVICES及start_sample/max_samples；没有共享任务清单。
-
-
-
-
-
-
-
-
-
-
-
-
-
-cd "/root/autodl-tmp/GeoToken_FinalRun_1/BaselineCalibration"
-unset MODEL_PATH
-export HF_ENDPOINT=https://hf-mirror.com
-
-OUT="$PWD/outputs_cam_calibration"
-
-COMMON=(
-  --model_cache /root/autodl-tmp/model_cache
-  --data_path /root/autodl-tmp/train.jsonl
-  --image_key image_path
-  --image_folder /root/autodl-tmp/GSV/geolocation-inference-dataset/imgs_final_v1
-  --sam_masks_dir /root/autodl-tmp/GSV/geolocation-inference-dataset/imgs_final_v1_sam2
-  --mask_type grid
-  --start_sample 0
-  --max_samples 100
-  --seed 42
-  --eval_grid_size 32
-  --eval_steps 10
-  --taus 25 50 100 200
-  --p 2
-  --resume
-)
-
-CALIBRATION=(
-  --layers all
-  --cam_counts 0 1 5 10 20 30 50 75 100
-  --cam_seeds 42 43 44
-  --num_shards 2
-)
 
 
 
@@ -246,9 +38,12 @@ conda activate /root/autodl-tmp/conda_envs/IGOS
 MODEL=Qwen8B
 BACKBONE=(
   --model_path /root/autodl-tmp/model_cache/modelscope/models/Qwen--Qwen3-VL-8B-Instruct/snapshots/master
-  --dtype bfloat16
-  --attn_implementation sdpa
+  --dtype bfloat16 --attn_implementation sdpa
 )
+MODEL_OPT=(--lr 0.06 --L1 80 --L2 0.01 --L3 4000)
+AREA=0.20
+CAM_LAYER=32
+
 
 
 # Qwen3-VL-32B
@@ -256,29 +51,12 @@ conda activate /root/autodl-tmp/conda_envs/IGOS
 MODEL=Qwen32B
 BACKBONE=(
   --model_path /root/autodl-tmp/model_cache/modelscope/models/Qwen--Qwen3-VL-32B-Instruct/snapshots/master
-  --dtype bfloat16
-  --attn_implementation sdpa
+  --dtype bfloat16 --attn_implementation sdpa
 )
+MODEL_OPT=(--lr 0.06 --L1 80 --L2 0.01 --L3 4000)
+AREA=0.20
+CAM_LAYER=18
 
-
-# Gemma3-12B
-conda activate /root/autodl-tmp/conda_envs/IGOS
-MODEL=Gemma12B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/gemma-3-12b-it
-  --dtype bfloat16
-  --attn_implementation sdpa
-)
-
-
-# Gemma3-27B
-conda activate /root/autodl-tmp/conda_envs/IGOS
-MODEL=Gemma27B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/gemma-3-27b-it
-  --dtype bfloat16
-  --attn_implementation sdpa
-)
 
 
 # LLaVA-OneVision-7B
@@ -286,9 +64,25 @@ conda activate /root/autodl-tmp/conda_envs/RAW_OV
 MODEL=OV7B
 BACKBONE=(
   --model_path /root/autodl-tmp/model_cache/llava-onevision-qwen2-7b-ov
-  --dtype float16
-  --attn_implementation sdpa
+  --dtype float16 --attn_implementation sdpa
 )
+MODEL_OPT=(--lr 0.3 --L1 10 --L2 0.01 --L3 250)
+AREA=0.40
+CAM_LAYER=0
+
+
+
+# InternVL3.5-8B
+conda activate /root/autodl-tmp/conda_envs/GEOSCALE_IVL
+MODEL=InternVL35_8B
+BACKBONE=(
+  --model_path /root/autodl-tmp/model_cache/modelscope/models/OpenGVLab--InternVL3_5-8B-Instruct/snapshots/master
+  --dtype bfloat16 --attn_implementation sdpa
+)
+MODEL_OPT=(--lr 0.06 --L1 80 --L2 0.01 --L3 4000)
+AREA=0.20
+CAM_LAYER=30
+
 
 
 # Mistral-Small-3.2-24B
@@ -296,29 +90,62 @@ conda activate /root/autodl-tmp/conda_envs/GEOSCALE_NEW
 MODEL=Mistral32_24B
 BACKBONE=(
   --model_path /root/autodl-tmp/model_cache/modelscope/models/mistralai--Mistral-Small-3.2-24B-Instruct-2506/snapshots/master
-  --dtype bfloat16
-  --attn_implementation sdpa
+  --dtype bfloat16 --attn_implementation sdpa
 )
+MODEL_OPT=(--lr 0.06 --L1 80 --L2 0.01 --L3 4000)
+AREA=0.25
+CAM_LAYER=22
 
 
-# InternVL3.5-8B，固定4分片
-conda activate /root/autodl-tmp/conda_envs/GEOSCALE_IVL
-MODEL=InternVL35_8B
-BACKBONE=(
-  --model_path /root/autodl-tmp/model_cache/modelscope/models/OpenGVLab--InternVL3_5-8B-Instruct/snapshots/master
-  --dtype bfloat16
-  --attn_implementation eager
-)
 
 
+
+
+
+
+# selection_from只指定共同评价目标，不改变各baseline自身的归因token。
+TARGET="$OUT/${MODEL}_distance_L50/attribution"
 
 CUDA_VISIBLE_DEVICES=0 python run.py \
-  --model "$MODEL" \
-  "${COMMON[@]}" "${BACKBONE[@]}" "${CALIBRATION[@]}" \
-  --num_shards 1 \
-  --shard_index 0 \
-  --output_dir "$OUT/$MODEL" \
+  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
+  "${OPT[@]}" "${MODEL_OPT[@]}" \
+  --core distance --probe_area "$AREA" --exclude_coordinate_tokens 0 \
+  --output_dir "$OUT/${MODEL}_distance_L50" \
+&& \
+CUDA_VISIBLE_DEVICES=0 python run.py \
+  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
+  "${OPT[@]}" "${MODEL_OPT[@]}" \
+  --core raw --selection_from "$TARGET" \
+  --output_dir "$OUT/${MODEL}_raw" \
+&& \
+CUDA_VISIBLE_DEVICES=0 python run.py \
+  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
+  --core llavacam --cam_layer "$CAM_LAYER" --cam_samples 50 \
+  --selection_from "$TARGET" --output_dir "$OUT/${MODEL}_llavacam" \
+&& \
+CUDA_VISIBLE_DEVICES=0 python run.py \
+  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
+  --core attnlrp --selection_from "$TARGET" \
+  --output_dir "$OUT/${MODEL}_attnlrp" \
+&& \
+CUDA_VISIBLE_DEVICES=0 python run.py \
+  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
+  --core tam --selection_from "$TARGET" \
+  --output_dir "$OUT/${MODEL}_tam" \
+&& \
+CUDA_VISIBLE_DEVICES=0 python run.py \
+  --model "$MODEL" "${COMMON[@]}" "${BACKBONE[@]}" \
+  "${OPT[@]}" "${MODEL_OPT[@]}" \
+  --core tf --probe_area "$AREA" --exclude_coordinate_tokens 0 \
+  --reuse_selection_from "$TARGET" --selection_from "$TARGET" \
+  --output_dir "$OUT/${MODEL}_tf" \
 && \
 python report.py \
-  --input_dir "$OUT/$MODEL" \
-  --output_dir "$OUT/${MODEL}_comparison"
+  --inputs \
+    "$OUT/${MODEL}_distance_L50" \
+    "$OUT/${MODEL}_raw" \
+    "$OUT/${MODEL}_llavacam" \
+    "$OUT/${MODEL}_attnlrp" \
+    "$OUT/${MODEL}_tam" \
+    "$OUT/${MODEL}_tf" \
+  --output "$OUT/comparison_${MODEL}"

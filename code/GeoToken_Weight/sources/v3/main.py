@@ -16,7 +16,6 @@ def run(args):
     import torch
     import transformers
     from adapters import image_processor_config, load
-    from area_report import aggregate
     from area_targets import run_targets, aggregate_targets
     from calibration import run_probes
     from core import Objective
@@ -40,6 +39,7 @@ def run(args):
     sys.path.append(str(Path(__file__).resolve().parents[2]))
     from resume import check_probe_resume, save_run_metadata, skip_sample
     root = Path(args.output_dir)
+    args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
     with Path(args.data_path).open() as handle:
         data = [json.loads(line) for line in handle if line.strip()]
     reuse = SelectionCache(args.reuse_selection_from, args) if args.reuse_selection_from else None
@@ -61,19 +61,8 @@ def run(args):
     devices = model_devices(model)
     loaded_at = timestamp(devices)
     sources = sorted(shared.ROOT.glob('*.py')) + sorted(shared.RAW_ROOT.rglob('*.py'))
-    normalized = bool(getattr(args, 'normalize_token_loss', 1))
-    task_reduction = token_loss_reduction(args)
-    regularization_control = dict(mode='adaptive' if args.adaptive_regularization else 'fixed')
-    if args.adaptive_regularization:
-        regularization_control.update(
-            coefficient_formula='rho_k(step) * norm(task_gradient) / (norm(unit_penalty_gradient_k) + 1e-12); zero when unit gradient is zero',
-            target_ratios={name: getattr(args, 'reg_ratio_'+name) for name in ('L1', 'L2', 'L3')},
-            L2_target_schedule='reg_ratio_L2 * exp(-gamma * zero_based_step)',
-            norm_domain='Euclidean norm over both D/I retention parameter branches',
-            coefficient_gradient='detached; no derivative through the coefficient',
-            BTV_numerics='subtract first grid value as a constant before BTV; translation-invariant penalty',
-            fixed_L1_L2_L3_used=False, task_gradient_rescaled=False,
-            extra_model_calls=0)
+    task_reduction = token_loss_reduction()
+    regularization_control = dict(mode='fixed')
     reuse_metadata = dict(source=str(reuse.root), prompt_policy='use saved reference prompt with saved answer IDs',
                           screening_executed=False, config_sha256=hashlib.sha256(reuse.config_path.read_bytes()).hexdigest()) if reuse else None
     save_run_metadata(root / 'config.json', dict(vars(args), project=Path(__file__).resolve().parents[2].name, prompt=answer_prompt, coordinate_early_stop=reuse.config.get('coordinate_early_stop') if reuse else geographic_early_stop(), **prefix, **mask_update, probe_prompt=screening_prompt, probe_generation_limit=reuse.config.get('probe_generation_limit') if reuse else probe_token_limit(args), probe_parser=screening_parser, selection_reuse=reuse_metadata, task=f"{('correlation' if args.weight and args.core != 'tf' else 'equal')} weights; {task_reduction}", training_geography=FORMULAS['distance'], mask_parameterization='separate D/I retention; final control product', initialization='retention=1; importance=0', selection='last_iterate', fixed_updates=True, regularizer_formula='raw L1 + BTV + decaying squared L2', regularization_control=regularization_control, evaluation_protocol=PROTOCOL, evaluation_scales_km=SCALES_KM, evaluation_used_in_optimization=False, torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, image_processor=image_processor_config(processor.image_processor), source_hashes={str(p.relative_to(shared.ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}), args.resume)
@@ -90,16 +79,14 @@ def run(args):
                 writer.writeheader()
                 writer.writerows(rows)
             write_json(root / 'samples.json', rows)
-            if args.probe_areas:
-                aggregate_targets(root, args.probe_areas, selected_indices=selected_indices)
-            else:
-                aggregate(root, args.area_bin_width, selected_indices=selected_indices)
+            aggregate_targets(root, args.probe_areas, selected_indices=selected_indices)
     for index, sample in samples(data, args):
         seed_all(args.seed + index)
         started = timestamp(devices)
         path = Path(args.image_folder) / sample[args.image_key]
         directory = root / f'{index:05d}_{path.stem}'
-        if skip_sample(directory, args.resume, rows, mode=args.mode):
+        if skip_sample(directory, args.resume, rows, mode=args.mode,
+                       probe_areas=args.probe_areas, probe_count=args.probe_count):
             summarize()
             continue
         directory.mkdir(parents=True, exist_ok=True)
@@ -114,6 +101,8 @@ def run(args):
             reference, cached_selection, reuse_info = reuse.get(path, index)
             write_json(directory / 'selection_reuse.json', reuse_info)
             print(f"{directory.name}: reuse {reuse_info['source_sample']}; skip reference generation and all probes", flush=True)
+        elif args.mode == 'area' and args.resume and (directory / 'reference.json').exists():
+            reference = json.loads((directory / 'reference.json').read_text(encoding='utf-8'))
         else:
             reference, _ = native.generate(x)
         reference = dict(reference, coordinate_valid=reference['valid'], valid=bool(reference['finished'] and Target.for_attribution(processor.tokenizer, reference, exclude_first_n_tokens=0).positions), validity_definition='completed nonempty RAW source attribution sequence; coordinates not required')
@@ -122,9 +111,9 @@ def run(args):
         write_json(directory / 'reference.json', dict(reference, prompt=answer_prompt, image_path=str(path)))
         ip = processor.image_processor
         score_weighting = True
-        row = dict(sample_id=sample.get('id', directory.name), image_path=str(path), mode=args.mode, core=args.core, method='iGOS++', mask_type=args.mask_type, regularizer='raw', adaptive_regularization=bool(args.adaptive_regularization), mask_update_metric=mask_update['mask_update_metric'], weight_requested=bool(args.weight), membership_weighting=False, reference_valid=reference['valid'], reference_generation_calls=0 if reuse else 1, selection_reused=bool(reuse))
+        row = dict(sample_id=sample.get('id', directory.name), image_path=str(path), mode=args.mode, core=args.core, method='iGOS++', mask_type=args.mask_type, regularizer='raw', mask_update_metric=mask_update['mask_update_metric'], weight_requested=bool(args.weight), membership_weighting=False, reference_valid=reference['valid'], reference_generation_calls=0 if reuse else 1, selection_reused=bool(reuse))
         if score_weighting:
-            row.update(weight_mode='correlation', **{'correlation' + '_weighting': bool(args.weight and args.core != 'tf')})
+            row.update(weight_mode='correlation', correlation_weighting=(args.core == 'geo'))
         if not reference['valid']:
             row.update(status='invalid_reference', valid=False, total_seconds=timestamp(devices) - started)
             write_json(directory / 'metrics.json', row)
@@ -143,15 +132,17 @@ def run(args):
                 continue
         if not reuse:
             space.geography = CoordinateChannel(args, loaded, space, directory, devices, args.seed + index, reference=dict(reference, prompt=answer_prompt))
+            if args.mode == 'area' and args.resume and (directory / 'geo_reference.json').exists():
+                space.geography.reference = json.loads((directory / 'geo_reference.json').read_text(encoding='utf-8'))
         geographic = visual = None
         calibration = dict(generation_calls=0, generated_tokens=0, tf_forward_calls=0)
         calibrated_at = timestamp(devices)
         with torch.random.fork_rng(devices=devices):
             if reuse:
                 selection = restore_selection(args, space, reference, cached_selection)
-            elif args.mode == 'area' and args.probe_areas:
+            elif args.mode == 'area':
                 geographic, calibration = run_targets(args, loaded, space, reference, path, directory / 'probes', devices, index)
-            elif args.mode == 'area' or args.core == 'geo':
+            elif args.core == 'geo':
                 geographic, calibration = run_probes(args, loaded, space, reference, path, directory / 'probes', devices, index)
             if args.mode == 'attribute' and not reuse:
                 selection, visual = select(args, space, reference, geographic, visual=visual)
@@ -183,11 +174,11 @@ def run(args):
             np.save(directory / 'region_labels.npy', regions.labels.cpu().numpy())
 
         def record(name, value):
-            if args.record_updates or (args.adaptive_regularization and name == 'optimization.jsonl'):
+            if args.record_updates:
                 with (directory / name).open('a', encoding='utf-8') as handle:
                     handle.write(json.dumps(value, ensure_ascii=False) + '\n')
         objective = Objective(space, reference, record, None if args.core == 'tf' else selection['positions'], weights=selection.get('weights') if args.core != 'tf' else None)
-        target_metadata = dict(text=reference['text'], token_ids=objective.target.tokens, scored_positions=objective.target.positions, reduction=task_reduction, normalize_token_loss=int(normalized), task_weight=getattr(args, 'task_weight', 100.0), reference_token_count=objective.reference_token_count, task_coefficient_sum=task_coefficient_total(args, len(objective.target.positions), reference_count=objective.reference_token_count), usage=objective.target.scope['prefix_policy'] + '; equal weights on the fixed scored set', **objective.target.scope)
+        target_metadata = dict(text=reference['text'], token_ids=objective.target.tokens, scored_positions=objective.target.positions, reduction=task_reduction, normalize_token_loss=0, task_weight=1.0, reference_token_count=objective.reference_token_count, task_coefficient_sum=task_coefficient_total(len(objective.target.positions)), usage=objective.target.scope['prefix_policy'] + '; equal weights on the fixed scored set', **objective.target.scope)
         if 'weights' in selection:
             target_metadata.update(weights=selection['weights'], normalized_weights=selection['normalized_weights'], reduction=task_reduction, weight_source=selection['weight_source'], usage=objective.target.scope['prefix_policy'] + '; fixed weights; ' + task_reduction)
         total = target_metadata['task_coefficient_sum']
@@ -203,7 +194,7 @@ def run(args):
         row.update(status='attributed', **mask_statistics(source_mask), iterations=args.iterations, optimization_seconds=optimized - prepared, attribution_seconds=calibration_seconds + optimized - prepared, optimization_tf_forward_calls=objective.tf_forward_calls, optimization_generation_calls=0, total_seconds=timestamp(devices) - started)
         write_json(directory / 'metrics.json', dict(row, image_size=space.image.size, patch_shape=list(x.shape), anyres_resolution=space.resolution))
         save_results(directory, result, x, b, masks, source_mask, space.image, ip, space.raw, regions, args.size)
-        save_dual(directory, branches, result, 'adaptive raw' if args.adaptive_regularization else 'raw')
+        save_dual(directory, branches, result, 'raw')
         rows.append(row)
         summarize()
         continue

@@ -75,7 +75,7 @@ def main(directory):
             return logits
 
     args = SimpleNamespace(core='geo', mode='attribute', weight=1, weight_mode='correlation',
-        exclude_coordinate_tokens=0, exclude_first_n_tokens=0, normalize_token_loss=1, task_weight=100.,
+        exclude_coordinate_tokens=0, exclude_first_n_tokens=0, normalize_token_loss=0, task_weight=1.,
         probe_answer_mode='coordinate', probe_signal='distance', geo_length_km=50.)
     channel = SimpleNamespace(snapshot=lambda: {}, initialize_reference=lambda: reference)
     space = SimpleNamespace(teacher=Teacher(), args=args, geography=channel,

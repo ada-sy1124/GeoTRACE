@@ -61,23 +61,63 @@ def test_metadata_counts_same_nonempty_jsonl_rows(tmp_path):
     assert metadata['sample_indices'] == indices(100, args)
 
 
-def test_random_report_ignores_old_interval_and_unselected_cache(tmp_path):
+def test_report_matches_distance_saved_sample_ids(tmp_path):
     report = load('GeoScale/report.py', 'random_report').report
     expected = [40,72,95]
     runs = [tmp_path/'distance', tmp_path/'raw']
     for root in runs:
-        write(root/'experiment.json', dict(random_samples=3, sample_indices=expected))
-        for i in [0,1,*expected]:
+        # Old range/random metadata must not hide actual saved Distance results.
+        write(root/'experiment.json', dict(core=root.name, random_samples=1, sample_indices=[0]))
+        for i in (expected if root == runs[0] else [0,1,*expected]):
             write(root/'evaluation'/f'{i:05d}_image'/'scores.json', [dict(model='Qwen8B',
                 sample=f'{i:05d}_image', mask_type='grid', tau=50, p=2,
                 Geo_I=.8 if i in expected else 0., Geo_D=.2)])
-    summaries = report(runs, tmp_path/'summary', 0, 30)
+            write(root/'evaluation'/f'{i:05d}_image'/'costs.json', dict(new_coordinate_calls=1))
+    # Distance need not be the first input when there is only one Distance run.
+    summaries = report(runs[::-1], tmp_path/'summary')
     assert len(summaries) == 4
     assert all(r['attempted_saved_masks'] == 3 and r['Geo_I'] == .8 for r in summaries)
-    # Historical sequential reports still obey their explicit interval.
-    write(runs[0]/'experiment.json', {})
-    sequential = report(runs[:1], tmp_path/'sequential', 0, 30)
-    assert all(r['attempted_saved_masks'] == 2 for r in sequential)
+    import csv
+    for name in ('samples.csv','costs.csv'):
+        with (tmp_path/'summary'/name).open(encoding='utf-8-sig') as handle:
+            assert {int(r['sample'].split('_')[0]) for r in csv.DictReader(handle)} == set(expected)
+    # Standalone summaries use every saved result, without a manual interval.
+    standalone = report(runs[1:], tmp_path/'standalone')
+    assert all(r['attempted_saved_masks'] == 5 for r in standalone)
+
+
+def test_report_distance_cohorts_are_per_backbone(tmp_path):
+    report = load('GeoScale/report.py', 'backbone_report').report
+    runs=[]
+    for model, selected in [('Qwen8B',[1,7]), ('OV7B',[2,9])]:
+        for core in ('distance','raw'):
+            root=tmp_path/f'{model}_{core}'
+            runs.append(root)
+            write(root/'experiment.json', dict(core=core))
+            for i in (selected if core=='distance' else [1,2,7,9]):
+                write(root/'evaluation'/f'{i:05d}_image'/'scores.json', [dict(model=model,
+                    sample=f'{i:05d}_image', mask_type='grid', tau=50, p=2,
+                    Geo_I=.8 if i in selected else 0., Geo_D=.2)])
+    summaries=report(runs,tmp_path/'summary')
+    assert len(summaries)==8
+    assert all(r['attempted_saved_masks']==2 and r['Geo_I']==.8 for r in summaries)
+
+
+def test_report_uses_first_distance_run_and_keeps_missing_baseline_counts(tmp_path):
+    report = load('GeoScale/report.py', 'first_distance_report').report
+    runs=[]
+    for name, core, ids in [('distance_a','distance',[1,3,7]),
+                            ('distance_b','distance',[3,7,9]), ('raw','raw',[3,9])]:
+        root=tmp_path/name
+        runs.append(root)
+        write(root/'experiment.json',dict(core=core))
+        for i in ids:
+            write(root/'evaluation'/f'{i:05d}_image'/'scores.json', [dict(model='Qwen8B',
+                sample=f'{i:05d}_image', mask_type='grid', tau=50, p=2, Geo_I=.8, Geo_D=.2)])
+    rows=report(runs,tmp_path/'summary')
+    available={r['experiment']:r for r in rows if r['cohort']=='available'}
+    assert [available[n]['attempted_saved_masks'] for n in ('distance_a','distance_b','raw')]==[3,2,1]
+    assert all(r['Geo_I_n']==1 for r in rows if r['cohort']=='paired_common')
 
 
 def test_evaluator_uses_dataset_draw_not_completed_mask_pool(tmp_path, monkeypatch):
@@ -123,7 +163,7 @@ def test_resume_works_without_removed_region_arguments(tmp_path):
     resume = load('GeoToken_Weight/resume.py', 'random_resume')
     args = SimpleNamespace(resume=True, mode='attribute', core='geo', probe_signal='distance',
         probe_answer_mode='coordinate', probe_max_new_tokens=64, random_samples=30)
-    write(tmp_path/'config.json', dict(prompt='answer', probe_prompt='probe', probe_parser='parser',
+    write(tmp_path/'config.json', dict(normalize_token_loss=0, prompt='answer', probe_prompt='probe', probe_parser='parser',
         evaluation_protocol='protocol', probe_signal='distance', probe_answer_mode='coordinate',
         probe_max_new_tokens=64, random_samples=10))
     resume.check_probe_resume(tmp_path, args, 'probe', 'parser', 'answer', 'protocol')

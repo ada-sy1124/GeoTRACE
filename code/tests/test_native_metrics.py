@@ -307,6 +307,7 @@ def test_full_evaluator_reuses_model_and_native_points(tmp_path, monkeypatch, to
     # Existing costs predate the random-counter keys.
     write(dest/'costs.json', dict(new_coordinate_calls=7))
     labels = np.repeat(np.repeat(np.arange(4).reshape(2, 2), 2, 0), 2, 1)
+    np.savez_compressed(dest/'evaluation_grid.npz', labels=labels, order=np.arange(4))
     def ranking(*args):
         return labels, np.arange(4), np.zeros(4), [0, 2, 4], np.linspace(0, 1, 5)
     def auc(areas, values):
@@ -376,3 +377,34 @@ def test_full_evaluator_reuses_model_and_native_points(tmp_path, monkeypatch, to
     assert updated['Geo_I'] == rows[0]['Geo_I'] and updated['Geo_D'] == rows[0]['Geo_D']
     assert read(dest/'costs.json')['new_token_tf_calls'] == 0
     assert (out/'summary/native_comparison.csv').is_file()
+    # A new spatial order invalidates curve points even when cell counts match.
+    # Original/native points remain reusable; only the two curve points need TF
+    # and coordinate generation. The full fixed prefix still determines TF.
+    tf_calls = []
+    def regenerated_support(*args):
+        def logprobs(value):
+            tf_calls.append(1)
+            return torch.tensor([math.log(.6), math.log(.5)])
+        return SimpleNamespace(positions=[0,1], token_logprobs=logprobs)
+    new_order = np.arange(4)[::-1].copy()
+    def changed_ranking(*args):
+        return labels, new_order, np.zeros(4), [0,2,4], np.linspace(0,1,5)
+    monkeypatch.setattr(rescore, 'evaluation_imports', lambda: (regenerated_support, auc, changed_ranking))
+    extra.geography_only, extra.num_random = False, 0
+    rescore.evaluate(options, extra, source, target, out, model_state=state)
+    assert len(pixels) == 6 and len(tf_calls) == 2
+    rescore.evaluate(options, extra, source, target, out, model_state=state)
+    assert len(pixels) == 6 and len(tf_calls) == 2
+    # An explicitly recorded scale-4 blur is never accepted as the fixed blur.
+    blur_path = dest/'points/B.json'
+    old_blur = read(blur_path)
+    old_blur['perturbation_baseline']['blur_scale'] = 4.
+    write(blur_path, old_blur)
+    rescore.evaluate(options, extra, source, target, out, model_state=state)
+    assert len(pixels) == 7 and len(tf_calls) == 3
+    assert read(blur_path)['perturbation_baseline']['blur_scale'] == 1.
+    # A same-family checkpoint of a different size must fail before generation.
+    write(target/'config.json', dict(read(target/'config.json'), model_path='/Qwen3-VL-32B-Instruct'))
+    with pytest.raises(ValueError, match='same checkpoint'):
+        rescore.evaluate(options, extra, source, target, out, model_state=state)
+    assert len(pixels) == 7

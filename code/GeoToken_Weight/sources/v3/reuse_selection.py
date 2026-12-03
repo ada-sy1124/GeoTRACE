@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from recipes import checkpoint_name
 
 
 def read(path):
@@ -14,14 +15,6 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def checkpoint_name(path):
-    """Ignore cache location/revision folder, but retain model family and size."""
-    parts = str(path).replace('\\', '/').rstrip('/').split('/')
-    if 'snapshots' in parts:
-        parts = parts[:parts.index('snapshots')]
-    return parts[-1].removeprefix('models--').split('--')[-1].lower()
-
-
 class SelectionCache:
     def __init__(self, path, args):
         root = Path(path).expanduser().resolve()
@@ -30,7 +23,7 @@ class SelectionCache:
         self.root = root
         self.config_path = root / 'config.json'
         self.config = read(self.config_path)
-        self.require_weights = args.core == 'geo' and bool(args.weight)
+        self.require_weights = args.core == 'geo'
         if self.config.get('core') != 'geo':
             raise ValueError('reuse_selection_from requires a geographic-selection run, not a baseline/TF run')
         if self.config.get('model') != args.model or checkpoint_name(self.config.get('model_path', '')) != checkpoint_name(args.model_path):
@@ -47,7 +40,8 @@ class SelectionCache:
         if not self.is_area and self.config.get('probe_area') != args.probe_area:
             changed.append('probe_area')
         # These affect which image the model sees. Optimization representation,
-        # grid resolution, lr, regularizers and W1/WN are deliberately unrestricted.
+        # grid resolution, lr and regularizers may change. A historical W100/WN
+        # selection supplies the same corr values; the new objective is fixed W1.
         for k in ('min_image_tiles', 'max_image_tiles', 'gemma_pan_and_scan',
                   'pan_and_scan_min_crop_size', 'pan_and_scan_max_num_crops',
                   'pan_and_scan_min_ratio_to_activate'):
@@ -151,10 +145,10 @@ class SelectionCache:
 
 
 def restore_selection(args, space, reference, saved):
-    """Keep token positions/corr values; recompute only the requested loss scale."""
+    """Keep historical positions/corr values; always use the fixed W1 reduction."""
     from targets import Target
     from token_selection import select
-    from token_weighting import reference_token_count, task_coefficient_total, token_loss_reduction
+    from token_weighting import reference_token_count, task_coefficient_total, token_loss_reduction, fixed_objective_metadata
 
     target = Target.for_attribution(space.teacher.processor.tokenizer, reference,
                                    args.exclude_coordinate_tokens, exclude_first_n_tokens=0)
@@ -170,22 +164,16 @@ def restore_selection(args, space, reference, saved):
         result['prompt'] = saved['prompt']
         return result
     result = deepcopy(saved)
-    if args.weight and positions:
+    if positions:
         weights = result.get('weights')
         if result.get('weight_mode') != 'correlation' or not weights or len(weights) != len(positions):
             raise ValueError('Historical selection lacks aligned corr weights; use a saved corr run')
         if not all(isinstance(w, (int, float)) and math.isfinite(w) and w > 0 for w in weights):
             raise ValueError('Historical corr weights must be positive finite numbers')
         result['normalized_weights'] = [w / sum(weights) for w in weights]
-    elif not args.weight:
-        for field in ('weights', 'normalized_weights', 'weight_source'):
-            result.pop(field, None)
-        for token in result.get('tokens', []):
-            token.pop('weight', None)
-            token.pop('normalized_weight', None)
     count = reference_token_count(reference, space.teacher.processor.tokenizer)
-    result.update(weight_requested=bool(args.weight), correlation_weighting=bool(args.weight),
-                  normalize_token_loss=int(args.normalize_token_loss), task_weight=args.task_weight,
-                  reference_token_count=count, reduction=token_loss_reduction(args),
-                  task_coefficient_sum=task_coefficient_total(args, len(positions), reference_count=count))
+    result.update(weight_requested=True, correlation_weighting=True,
+                  **fixed_objective_metadata(args.core),
+                  reference_token_count=count, reduction=token_loss_reduction(),
+                  task_coefficient_sum=task_coefficient_total(len(positions)))
     return result

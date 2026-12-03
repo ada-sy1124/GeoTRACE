@@ -22,6 +22,7 @@ sys.modules['hf_adapter'] = adapter
 RawImage = adapter.RawImage
 from core import Objective
 from tf_core import PlainTF
+from token_selection import select
 
 
 def main():
@@ -33,7 +34,8 @@ def main():
     offset = torch.randn(len(ids), 6)
 
     class Teacher(RawImage):
-        processor = SimpleNamespace(tokenizer=SimpleNamespace(all_special_ids=[0]))
+        processor = SimpleNamespace(tokenizer=SimpleNamespace(
+            all_special_ids=[0], decode=lambda tokens, **kwargs: str(tokens)))
 
         def teacher_logits(self, image, tokens):
             assert tokens == ids, 'Selection must retain the full answer prefix'
@@ -41,7 +43,7 @@ def main():
 
     teacher = Teacher()
     reference = dict(token_ids=ids+[0], finished=True, text='test')
-    args = SimpleNamespace(exclude_first_n_tokens=0, exclude_coordinate_tokens=0,
+    args = SimpleNamespace(core='geo', exclude_first_n_tokens=0, exclude_coordinate_tokens=0,
                            normalize_token_loss=0, task_weight=1.)
     space = SimpleNamespace(args=args, teacher=teacher, native=SimpleNamespace(model=None), x=x)
 
@@ -73,13 +75,29 @@ def main():
     full_value = teacher.logprobs(x, ids).sum()
     close(value_gradient(PlainTF(space, reference)),
           (full_value, torch.autograd.grad(full_value, x)[0]))
+    # New selection always supplies corr values and fixed W1 metadata, including
+    # when stale attributes from a historical configuration are present.
+    geographic = dict(positions=selected, tokens=[
+        dict(position=p, correlation=w) for p, w in zip(selected, [.1, .3, .8])])
+    selection, _ = select(args, space, reference, geographic)
+    assert selection['positions'] == selected and selection['weights'] == [.1, .3, .8]
+    assert selection['normalize_token_loss'] == 0 and selection['task_coefficient_sum'] == 3
+    close(value_gradient(Objective(space, reference, None,
+        selection['positions'], selection['weights'])), expected)
+    empty, _ = select(args, space, reference, dict(positions=[], tokens=[]))
+    assert empty['positions'] == [] and empty['weights'] == []
+    args.core = 'tf'
+    control, _ = select(args, space, reference)
+    assert control['positions'] == list(range(len(ids))) and 'weights' not in control
     args.normalize_token_loss = 1
-    close(value_gradient(Objective(space, reference, None, selected)),
-          tuple(value * (100/len(selected)) for value in raw))
-    close(value_gradient(Objective(space, reference, None, selected, [.1, .3, .8])),
-          tuple(value * (100/len(selected)) for value in expected))
+    # Historical metadata cannot re-enable a removed objective branch.
+    close(value_gradient(Objective(space, reference, None, selected)), raw)
+    close(value_gradient(Objective(space, reference, None, selected, [.1, .3, .8])), expected)
+    full_value = teacher.logprobs(x, ids).sum()
+    close(value_gradient(PlainTF(space, reference)),
+          (full_value, torch.autograd.grad(full_value, x)[0]))
     print('RAW sum, hard/corr image gradients, mean-one weights, task_weight independence, '
-          'matched plain TF and legacy 100-times-mean checked.')
+          'matched plain TF and fixed W1 despite legacy metadata checked.')
 
 
 if __name__ == '__main__':

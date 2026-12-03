@@ -2,6 +2,7 @@
 from copy import copy
 import csv
 import json
+import shutil
 from pathlib import Path
 from statistics import mean, median
 
@@ -25,6 +26,19 @@ def run_targets(args, loaded, space, reference, image_path, directory, devices, 
         local.mode, local.core, local.probe_area, local.weight = 'attribute', 'geo', area, 1
         local.weight_mode = 'correlation'
         destination = directory / ('area_' + str(area))
+        metrics_path = destination / 'area_metrics.json'
+        if getattr(args, 'resume', False) and metrics_path.exists():
+            saved = read_json(metrics_path)
+            if (saved.get('requested_probes') == args.probe_count
+                    and (destination / 'summary.json').is_file()
+                    and (destination / 'attribution_selection.json').is_file()):
+                rows.append(saved)
+                print(f'{directory.parent.name}: target_area={area:g}; resume completed target', flush=True)
+                continue
+        if destination.exists():
+            # A partial target is restarted; preserve all other completed areas.
+            # In particular, do not append duplicate observations to its old log.
+            shutil.rmtree(destination)
         print(f'{directory.parent.name}: target_area={area:g}; {args.probe_count} probes', flush=True)
         # Each call resets the existing per-image RNG. The same SAM permutations
         # are compared at every target, exactly as independent attribution runs.

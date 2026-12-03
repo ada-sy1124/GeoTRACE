@@ -1,6 +1,5 @@
 """iGOS++ with RAW penalties; SAM uses pixel-area-preconditioned NAG."""
 import torch
-import math
 
 
 def update_metadata(mask_type):
@@ -32,37 +31,6 @@ def region_update_areas(space, retention):
     return areas.reshape_as(retention[0]).unsqueeze(0)
 
 
-def adaptive_penalties(args, space, retention, step, task):
-    """Balance current unweighted penalty gradients; never rescale task gradients.
-
-    Coefficients are detached constants for this step. L2's target retains RAW's
-    exp(-gamma*step) schedule. Norms include both retention branches together.
-    """
-    terms = space.penalties(retention[0] * retention[1], step, unit=True)
-    task_norm = task.detach().float().norm()
-    components, coefficients, targets, norms, ratios = {}, {}, {}, {}, {}
-    values = []
-    for index, (name, term) in enumerate(zip(('L1', 'L3', 'L2'), terms)):
-        unit_gradient, = torch.autograd.grad(term, retention, retain_graph=index < 2)
-        unit_gradient = unit_gradient.detach()
-        unit_norm = unit_gradient.float().norm()
-        target = getattr(args, 'reg_ratio_'+name)
-        if name == 'L2':
-            target *= math.exp(-args.gamma * step)
-        coefficient = torch.where(unit_norm > 0, target * task_norm / (unit_norm + 1e-12),
-                                  torch.zeros_like(unit_norm)).detach()
-        component = unit_gradient * coefficient
-        components[name] = component
-        values.append(term.detach() * coefficient)
-        coefficients[name] = float(coefficient)
-        targets[name] = target
-        norms[name] = float(unit_norm)
-        ratios[name] = float(component.float().norm() / task_norm) if task_norm > 0 else None
-    info = dict(adaptive_regularization=True, regularizer_coefficients=coefficients,
-                regularizer_ratio_targets=targets, regularizer_gradient_ratios=ratios,
-                regularizer_unit_gradient_norms=norms)
-    return values, sum(components.values()), components, info
-
 def task_gradient(objective, retention):
     """Raw iGOS++: product D/I followed by separate D/I, averaged by two."""
     s, a = (objective.space, objective.args)
@@ -91,21 +59,16 @@ def optimize(args, space, objective, observers=None, diagnostics=None):
     history = [[] for _ in range(7)]
     for step in range(args.iterations):
         gradient, info = objective.dual_gradient(retention, step)
-        adaptive_info = {}
-        if getattr(args, 'adaptive_regularization', 0):
-            (area, spatial, strength), penalty_gradient, components, adaptive_info = adaptive_penalties(
-                args, space, retention, step, gradient)
-        else:
-            area, spatial, strength = space.penalties(retention[0] * retention[1], step)
-            penalty_gradient, = torch.autograd.grad(area + spatial + strength, retention,
-                                                   retain_graph=diagnostics is not None)
-            # Preserve the fixed-coefficient summed backward exactly. Diagnostics
-            # add mask-only backwards, without model calls or random draws.
-            components = {}
-            if diagnostics is not None:
-                for index, (name, term) in enumerate((('L1', area), ('L3', spatial), ('L2', strength))):
-                    component, = torch.autograd.grad(term, retention, retain_graph=index < 2)
-                    components[name] = component.detach()
+        area, spatial, strength = space.penalties(retention[0] * retention[1], step)
+        penalty_gradient, = torch.autograd.grad(area + spatial + strength, retention,
+                                               retain_graph=diagnostics is not None)
+        # Preserve the fixed-coefficient summed backward exactly. Diagnostics
+        # add mask-only backwards, without model calls or random draws.
+        components = {}
+        if diagnostics is not None:
+            for index, (name, term) in enumerate((('L1', area), ('L3', spatial), ('L2', strength))):
+                component, = torch.autograd.grad(term, retention, retain_graph=index < 2)
+                components[name] = component.detach()
         total = gradient + penalty_gradient
         # Keep the raw derivatives for diagnostics. Apply the same positive
         # preconditioner to task and every regularizer exactly once, before NAG.
@@ -128,12 +91,7 @@ def optimize(args, space, objective, observers=None, diagnostics=None):
         diagnostic_values = {} if diagnostics is None else diagnostics(
             step + 1, before, proposal, retention, gradient, penalty_gradient, total, components,
             **extra_diagnostics)
-        objective.record('optimization.jsonl', dict(step=step + 1, method='iGOS++', task_loss=info['task_loss'], area_penalty=values[2], spatial_penalty=values[3], strength_penalty=values[4], task_gradient_norm=float(gradient.norm()), proposal_gradient_norm=float(total.norm()), update_gradient_norm=float(update_gradient.norm()), mean_strength=mean_strength, actual_update_norm=float((retention.detach() - before).norm()), branch_task_gradient_norms={name: float(gradient[i].norm()) for i, name in enumerate(('D', 'I'))}, regularizer='raw', update='explicit', measurement='losses before update; combined mask strength after update; gradient_* are raw derivatives, update_gradient is used by NAG', **metadata, **adaptive_info, **diagnostic_values))
-        adaptive_text = ''
-        if adaptive_info:
-            adaptive_text = ' adaptive ' + ' '.join(
-                f"{name}={adaptive_info['regularizer_coefficients'][name]:.5g}"
-                for name in ('L1', 'L2', 'L3'))
-        print(f"iteration {step + 1}/{args.iterations} iGOS++ task={info['task_loss']:.4f} area={values[2]:.4f} spatial={values[3]:.4f} strength={values[4]:.4f} |g|={float(gradient.norm()):.5g} mean_mask={mean_strength:.4f}{adaptive_text}", flush=True)
+        objective.record('optimization.jsonl', dict(step=step + 1, method='iGOS++', task_loss=info['task_loss'], area_penalty=values[2], spatial_penalty=values[3], strength_penalty=values[4], task_gradient_norm=float(gradient.norm()), proposal_gradient_norm=float(total.norm()), update_gradient_norm=float(update_gradient.norm()), mean_strength=mean_strength, actual_update_norm=float((retention.detach() - before).norm()), branch_task_gradient_norms={name: float(gradient[i].norm()) for i, name in enumerate(('D', 'I'))}, regularizer='raw', update='explicit', measurement='losses before update; combined mask strength after update; gradient_* are raw derivatives, update_gradient is used by NAG', **metadata, **diagnostic_values))
+        print(f"iteration {step + 1}/{args.iterations} iGOS++ task={info['task_loss']:.4f} area={values[2]:.4f} spatial={values[3]:.4f} strength={values[4]:.4f} |g|={float(gradient.norm()):.5g} mean_mask={mean_strength:.4f}", flush=True)
     branches = retention.detach()
     return ((branches[0] * branches[1], *history), branches)

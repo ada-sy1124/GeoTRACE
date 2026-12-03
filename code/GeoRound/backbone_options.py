@@ -8,7 +8,8 @@ BACKBONE_KEYS = ('enable_thinking', 'min_image_tiles', 'max_image_tiles',
 
 
 def add_backbone_options(parser):
-    parser.add_argument('--enable_thinking', type=int, choices=(0, 1), default=0)
+    parser.add_argument('--enable_thinking', type=int, choices=(0,), default=0,
+                        help='Retained adapters use ordinary generation; no thinking-mode experiment')
     parser.add_argument('--min_image_tiles', type=int, help='InternVL minimum local tiles; checkpoint default if omitted')
     parser.add_argument('--max_image_tiles', type=int, help='InternVL maximum local tiles, excluding thumbnail')
     parser.add_argument('--gemma_pan_and_scan', type=int, choices=(0, 1),

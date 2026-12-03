@@ -27,12 +27,17 @@ def run(args):
     from targets import Target
     from sample_range import samples
     root = Path(args.output_dir)
+    args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
     root.mkdir(parents=True, exist_ok=True)
     if (root / 'config.json').exists():
         if not args.resume:
             raise FileExistsError(f'{root} exists; use --resume or a new output directory')
         old = json.loads((root / 'config.json').read_text())
+        from recipes import checkpoint_name
+        if old.get('model_path') and checkpoint_name(old['model_path']) != checkpoint_name(args.model_path):
+            raise ValueError('Resume checkpoint differs; use a distinct experiment directory')
         old['exclude_first_n_tokens'] = old.get('exclude_first_n_tokens') or 0
+        old.setdefault('data_sha256', args.data_sha256)
         ignored = {'resume', 'start_sample', 'max_samples', 'random_samples', 'model_path', 'output_dir', 'device_map', 'prompt_file', 'data_path', 'image_folder', 'sam_masks_dir'}
         defaults = {'attribution_only': False, 'prompt_file': None}
         changed = [k for k, v in vars(args).items() if k not in ignored and old.get(k, defaults.get(k)) != v]
@@ -53,7 +58,7 @@ def run(args):
         files += [shared.ROOT / 'upstream/AttnLRP' / name for name in ('lxt/efficient/rules.py', 'lxt/efficient/patches.py', 'lxt/efficient/models/gemma3.py')]
     if args.method == 'llavacam':
         files += [shared.ROOT / 'upstream/EAGLE/llavacam.py']
-    write_json(root / 'config.json', dict(vars(args), prompt=GEO_PROMPT, coordinate_prompt=COORDINATE_PROMPT, coordinate_max_new_tokens=64, geographic_reference='independent coordinate-only generation on original image', torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, opencv_version=cv2.__version__, image_processor=image_processor_config(processor.image_processor), attribution='public attribution core with model/task adapters; no added regularizers', comparison='public baselines; TF is a separate optional control, not a baseline-core replacement', source_manifest=json.loads((shared.ROOT / 'SOURCES.json').read_text()), evaluation='token_and_reference_geo_auc_v1; full answer; independent fixed grid; no selection', source_hashes={str(p.relative_to(shared.ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}))
+    write_json(root / 'config.json', dict(vars(args), prompt=GEO_PROMPT, torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, opencv_version=cv2.__version__, image_processor=image_processor_config(processor.image_processor), attribution='public attribution core with model/task adapters; no added regularizers', comparison='public baselines; TF is a separate optional control, not a baseline-core replacement', source_manifest=json.loads((shared.ROOT / 'SOURCES.json').read_text()), evaluation='Post-hoc GeoScale evaluation; authoritative protocol and token set are saved in experiment.json and evaluation/*/targets.json', source_hashes={str(p.relative_to(shared.ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}))
     write_json(root / 'run_timing.json', dict(model_load_seconds=loaded_at - startup))
     with Path(args.data_path).open() as handle:
         data = [json.loads(line) for line in handle if line.strip()]

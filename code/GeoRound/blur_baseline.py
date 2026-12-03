@@ -13,6 +13,16 @@ def settings(value):
     return dict(blur_mode='gaussian', blur_scale=1.)
 
 
+def cache_matches_baseline(value, fallback=None):
+    """Read the recorded setting, rather than replacing it with today's default."""
+    spec = value.get('perturbation_baseline')
+    if spec is None:
+        spec = value if any(k in value for k in KEYS) else (fallback or {})
+    mode, scale = spec.get('blur_mode'), spec.get('blur_scale')
+    return ((mode if mode is not None else 'gaussian') == 'gaussian'
+            and (scale if scale is not None else 1.) == 1.)
+
+
 def overrides(args):
     return {}
 

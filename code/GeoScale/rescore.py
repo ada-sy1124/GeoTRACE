@@ -9,11 +9,12 @@ from geo_scoring import SCORING_ID, DEFAULT_COORDINATES
 from token_prefix import original_selection_positions
 from sample_range import includes, sampling_metadata, selection_description
 from result_storage import load_model_masks
-from blur_baseline import settings as blur_settings, overrides as blur_overrides
+from blur_baseline import settings as blur_settings, overrides as blur_overrides, cache_matches_baseline
 from prompt_runtime import geographic_settings, geographic_early_stop, matching_reference, cache_matches, stamp as stamp_geo
 from GeoRound.coordinate_output import parse_coordinate_answer
-from native_metrics import definition as native_definition, random_controls, native_summary
+from native_metrics import definition as native_definition, random_controls, native_summary, array_digest, fingerprint
 from backbone_options import BACKBONE_KEYS
+from recipes import checkpoint_name
 
 
 def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
@@ -38,6 +39,18 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
     target_config = read(selection_root / "config.json")
     if target_config["model"] != family:
         raise ValueError("Common token target must use the same model")
+    model_path = options.model_path or str(Path(options.model_cache)/MODELS[options.model]['checkpoint'])
+    for config in (saved, target_config):
+        if config.get('model_path') and checkpoint_name(config['model_path']) != checkpoint_name(model_path):
+            raise ValueError('Evaluation and shared token target must use the same checkpoint, including model size')
+    context = {k: saved.get(k) for k in ('attn_implementation', *BACKBONE_KEYS)}
+    context.update(model=family, checkpoint=checkpoint_name(model_path),
+                   dtype=options.dtype or saved.get('dtype'), seed=options.seed,
+                   coordinate_early_stop=geographic_early_stop())
+    previous_metadata = read(root/'experiment.json') if (root/'experiment.json').exists() else {}
+    for name, value in (('input_dir', source), ('selection_from', selection_root)):
+        if previous_metadata.get(name) and Path(previous_metadata[name]).resolve() != value.resolve():
+            raise ValueError(f'Evaluation {name} changed; use a new output directory for a different source')
     output = root / "evaluation"
     metadata = dict(protocol=PROTOCOL, geographic_scoring=SCORING_ID, model=options.model, core=options.core,
         model_default_coordinates=[list(pair) for pair in sorted(DEFAULT_COORDINATES.get(saved["model"], ()))],
@@ -60,7 +73,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         token_weights="equal; screening corr weights are not evaluation weights",
         endpoint_normalization=dict(Token_AUC=True, Geo_AUC=False, Token_native=False, Geo_native=False),
         missing="Existing GeoRound None/default-zero policy; all other invalid answers missing",
-        geography_only=extra.geography_only, original_settings=saved, **sampling)
+        geography_only=extra.geography_only, original_settings=saved, evaluation_context=context, **sampling)
     metadata['native_metrics'] = dict(native_definition(), num_random=num_random,
                                       random_grid_size=random_grid_size,
                                       enabled=random_seed is None, seed=options.seed)
@@ -120,16 +133,14 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         labels, order, scores, indices, areas = ranking(
             values if random_seed is None else np.zeros_like(values),
             options.eval_grid_size, options.eval_steps, rank_seed)
-        reuse_own_curve = True
-        if random_seed is not None:
-            current_grid = destination / "evaluation_grid.npz"
-            if current_grid.exists():
-                with np.load(current_grid) as old_grid:
-                    reuse_own_curve = (np.array_equal(labels, old_grid["labels"]) and
-                                       np.array_equal(order, old_grid["order"]))
-            if not current_grid.exists():
-                np.savez_compressed(current_grid, labels=labels, order=order, indices=indices,
-                                    areas=areas, seed=rank_seed)
+        reuse_own_curve = False
+        current_grid = destination / "evaluation_grid.npz"
+        if current_grid.exists():
+            with np.load(current_grid) as old_grid:
+                reuse_own_curve = (np.array_equal(labels, old_grid["labels"]) and
+                                   np.array_equal(order, old_grid["order"]))
+        mask_digest = array_digest(values)
+        grid_digest = fingerprint(dict(labels=array_digest(labels), order=array_digest(order)))
         # Only reuse curve coordinates if the actual evaluated pixel order agrees.
         grid_path = previous / "evaluation_grid.npz"
         reuse_curve = False
@@ -223,8 +234,14 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
             cache_path = path
             if endpoint_root is not None and key in ("X", "B"):
                 cache_path = endpoint_root / sample_id / "points" / (key+".json")
+            input_signature = fingerprint(dict(context=context, image=reference['image_path'], key=key,
+                mask=mask_digest if key.startswith('native_') else None,
+                grid=grid_digest if key.startswith('curve_') else None))
             if cache_path.exists() and (reuse_own_curve or not key.startswith("curve_")):
                 value = read(cache_path)
+                if (value.get('input_signature', input_signature) != input_signature
+                        or previous_metadata.get('evaluation_context', context) != context):
+                    value = {}
                 legacy = saved_geo.get(cache_path.parent.parent/"geo_reference.json")
                 if legacy is None and prior_targets:
                     legacy_path = Path(prior_targets.get("geo_reference_from", ""))
@@ -234,7 +251,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
                 if not cache_matches(value, geo_reference, evaluation_prompt, evaluation_limit, legacy):
                     for field in ("distance", "coordinate_source"):
                         value.pop(field, None)
-                if key != "X" and blur_settings(value.get('perturbation_baseline', {})) != baseline:
+                if key != "X" and not cache_matches_baseline(value, previous_metadata.get('perturbation_baseline', saved)):
                     value = {}
                 # Older caches contain answers without source metadata. Keep
                 # the saved answer; identify the file it was actually read from.
@@ -257,7 +274,9 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
                     legacy = saved_geo.get(target_dir/"geo_reference.json")
                 if not cache_matches(old, geo_reference, evaluation_prompt, evaluation_limit, legacy):
                     old.pop("distance", None)
-                if key != "X" and blur_settings(old.get('perturbation_baseline', {})) != baseline:
+                if key != "X" and not cache_matches_baseline(old, saved):
+                    old = {}
+                if old.get('input_signature', input_signature) != input_signature:
                     old = {}
                 value = {k: old[k] for k in ("distance",) if k in old}
                 if old.get("token_prompt", saved["prompt"]) == token_prompt and "Token" in old:
@@ -313,6 +332,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
             if value["coordinate_source"] != "missing" and not extra.geography_only:
                 value = stamp_geo(value, geo_reference, evaluation_prompt, evaluation_limit)
                 value['perturbation_baseline'] = baseline
+                value['input_signature'] = input_signature
                 value["token_prompt"] = token_prompt
                 value["reference_token_ids"] = reference["token_ids"]
                 if endpoint_root is not None and key in ("X", "B"):
@@ -395,6 +415,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         if random_seed is not None:
             # Curves can be inspected/reduced without loading a model again.
             write(destination / "curves.json", curves)
+        if not extra.geography_only:
             np.savez_compressed(destination / "evaluation_grid.npz", labels=labels, order=order,
                                 indices=indices, areas=areas, seed=rank_seed)
         write(destination / "targets.json", dict(reference_from=str(target_dir / "reference.json"),
@@ -418,4 +439,4 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
     print(f"Evaluation finished: {len(directories)} masks evaluated; "
           f"requested {requested}", flush=True)
     from report import report
-    report([root], root / "summary", start_sample, options.max_samples)
+    report([root], root / "summary")

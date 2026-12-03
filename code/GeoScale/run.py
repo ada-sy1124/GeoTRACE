@@ -22,14 +22,6 @@ def arguments(argv=None):
         p.print_help()
         runner.arguments(["--help"])
     extra, remaining = p.parse_known_args(argv)
-    # Preserve original public baseline presets; default our candidates to the requested ++/corr setup.
-    if "--core" in remaining:
-        core = remaining[remaining.index("--core")+1]
-        if core in ("distance", "tf"):
-            if "--method" not in remaining:
-                remaining += ["--method", "iGOS++"]
-            if "--weight" not in remaining:
-                remaining += ["--weight", "0" if core == "tf" else "1"]
     args = runner.arguments(remaining)
     if extra.p <= 0 or any(t <= 0 for t in extra.taus):
         p.error("tau and p must be positive")

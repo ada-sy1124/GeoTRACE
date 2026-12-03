@@ -1,8 +1,8 @@
-"""Frozen token weights; the historical membership rule remains the default."""
+"""Frozen positive area-adjusted Pearson weights for geographic selection."""
 
 
 def uses_correlation(args):
-    return bool(args.weight and getattr(args, "weight_mode", "membership") == "correlation" and args.core == "geo")
+    return args.core == "geo"
 
 
 def correlation_statistics(covariance, p_residual, q_residual):

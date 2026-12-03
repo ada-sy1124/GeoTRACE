@@ -4,7 +4,7 @@ import shared
 import torch
 from hf_adapter import RawImage
 from targets import Target, token_scores
-from token_weighting import task_coefficient_total, reference_token_count
+from token_weighting import reference_token_count
 
 
 class PlainTF(RawImage):
@@ -17,9 +17,7 @@ class PlainTF(RawImage):
             exclude_first_n_tokens=getattr(self.args, "exclude_first_n_tokens", None))
 
     def logprobs(self, image, tokens):
-        count = len(self.target.positions)
-        total = task_coefficient_total(self.args, count, reference_count=self.reference_token_count)
-        return total/count*token_scores(self.teacher, image, self.target)
+        return token_scores(self.teacher, image, self.target)
 
     def gradient(self, retention):
         s, a = self.space, self.args

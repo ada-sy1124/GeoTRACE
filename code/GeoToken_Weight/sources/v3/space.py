@@ -1,6 +1,5 @@
 """Unchanged native grid/SAM construction and separate regularization."""
 import shared
-from copy import copy
 import cv2
 import numpy as np
 from PIL import Image
@@ -35,20 +34,9 @@ class Space:
             return self.regions.source_mask(retention)
         return F.interpolate(1 - retention, size=(self.image.height, self.image.width), mode='bilinear', align_corners=True)
 
-    def penalties(self, retention, step, unit=False):
+    def penalties(self, retention, step):
         a = self.args
         raw = self.raw
-        if unit:
-            # Adaptive coefficients replace all three fixed coefficients. Apply
-            # the original L2 decay to its target ratio in the optimizer instead.
-            a = copy(a)
-            a.L1 = a.L2 = a.L3 = 1.
-            a.gamma = 0.
-            # BTV depends only on differences. A constant shift is mathematically
-            # equivalent and keeps a constant field exactly zero under image
-            # interpolation, so balancing cannot amplify roundoff into texture.
-            raw = dict(raw, bilateral_tv_norm=lambda image, mask, *pos, **kw:
-                self.raw['bilateral_tv_norm'](image, mask-mask.flatten()[0].detach(), *pos, **kw))
         if self.regions is not None:
             terms = sam_regularization(a, raw, self.regions, retention, self.x, self.resolution, step)
         else:

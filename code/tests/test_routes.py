@@ -25,12 +25,13 @@ def test_all_routes_and_matched_control():
                     '--random_samples','11','--seed','73','--start_sample','55','--max_samples','2'])
                 job=runner.recipe(args); native=parser.arguments(flags(job['parameters']))
                 assert native.exclude_first_n_tokens==0 and native.exclude_coordinate_tokens==0
-                assert native.normalize_token_loss==1 and native.task_weight==100
+                assert native.normalize_token_loss==0 and native.task_weight==1
+                assert native.weight == (core == 'distance')
                 assert native.regularizer=='raw' and native.method=='iGOS++'
                 assert native.random_samples==11 and native.seed==73
                 jobs.append(job['parameters'])
             changed={k for k in jobs[0] if jobs[0][k]!=jobs[1][k]}
-            assert changed=={'core','weight'}
+            assert changed=={'core'}
         for core in ('raw','llavacam','attnlrp','tam'):
             _,args=scale.arguments(['--model',model,'--core',core,'--output_dir','/tmp/final-route',
                 '--random_samples','11','--seed','73'])
@@ -51,42 +52,65 @@ def test_all_routes_and_matched_control():
             assert not hasattr(native, 'baseline_target')
 
 
-def test_explicit_hard_corr_and_raw_sum_reach_distance_and_matched_tf():
+def test_shared_optimizer_defaults_and_overrides_reach_all_three_cores():
     scale=load(ROOT/'GeoScale/run.py','scale_sum_check')
     parser=load(ROOT/'GeoToken_Weight/sources/v3/config.py','candidate_sum_check')
     from originals import runner, flags
+    from recipes import OPTIMIZER_KEYS
+    raw_path=ROOT/'GeoToken_Weight/sources/raw/experiment.py'
+    functions=[n for n in ast.parse(raw_path.read_text()).body
+               if isinstance(n,ast.FunctionDef) and n.name=='arguments']
+    scope=dict(argparse=__import__('argparse'),sys=sys,Path=Path,__file__=str(raw_path),__doc__='')
+    exec(compile(ast.Module(body=functions,type_ignores=[]),str(raw_path),'exec'),scope)
     for model in runner.MODELS:
         for representation in ('grid','sam'):
-            for normalize in (0,1):
-                for weight in (0,1):
-                    jobs=[]
-                    for core in ('distance','tf'):
-                        _,args=scale.arguments(['--model',model,'--core',core,
-                            '--output_dir','/tmp/final-sum-route','--mask_type',representation,
-                            '--weight',str(weight),'--normalize_token_loss',str(normalize),
-                            '--task_weight','37.5','--lr','.06','--L1','80','--L2','.04','--L3','1000'])
-                        parameters=runner.recipe(args)['parameters']
-                        native=parser.arguments(flags(parameters))
-                        assert native.weight==(weight if core=='distance' else 0)
-                        assert native.normalize_token_loss==normalize
-                        assert native.task_weight==37.5
-                        jobs.append(parameters)
-                    assert {k for k in jobs[0] if jobs[0][k]!=jobs[1][k]} <= {'core','weight'}
-    # An explicit candidate objective must not alter any native baseline.
-    for core in ('raw','llavacam','attnlrp','tam'):
-        base=['--model','Qwen8B','--core',core,'--output_dir','/tmp/baseline-sum-check']
-        original=runner.recipe(runner.arguments(base))
-        override=runner.recipe(runner.arguments(base+['--normalize_token_loss','0',
-            '--weight','1','--task_weight','1']))
-        assert original==override
+            for overrides in ([], ['--lr','.055','--L1','20','--L2','.1','--L3','250',
+                                  '--size','64','--iterations','10','--ig_iter','7',
+                                  '--momentum','3','--gamma','.4']):
+                values=[]
+                for core in ('distance','tf','raw'):
+                    _,args=scale.arguments(['--model',model,'--core',core,
+                        '--output_dir','/tmp/final-sum-route','--mask_type',representation,*overrides])
+                    parameters=runner.recipe(args)['parameters']
+                    parse=scope['arguments'] if core=='raw' else parser.arguments
+                    native=parse(flags(parameters))
+                    assert native.normalize_token_loss==0 and native.task_weight==1
+                    assert not {'weight','weight_mode','normalize_token_loss','task_weight'} & parameters.keys()
+                    actual={k:getattr(native,k) for k in OPTIMIZER_KEYS}
+                    assert actual=={k:parameters[k] for k in OPTIMIZER_KEYS}
+                    values.append(actual)
+                    # A direct native launch must have exactly the same omitted defaults.
+                    if not overrides:
+                        stripped={k:v for k,v in parameters.items() if k not in OPTIMIZER_KEYS}
+                        direct=parse(flags(stripped))
+                        assert {k:getattr(direct,k) for k in OPTIMIZER_KEYS}==actual
+                assert values[0]==values[1]==values[2]
+
+
+def test_removed_objective_switches_are_rejected():
+    import pytest
+    from originals import runner, flags
+    parser=load(ROOT/'GeoToken_Weight/sources/v3/config.py','fixed_objective_check')
+    for core in ('distance','tf','raw','llavacam','attnlrp','tam'):
+        base=['--model','Qwen8B','--core',core,'--output_dir','/tmp/fixed-objective']
+        for option,value in (('--weight','0'),('--weight_mode','correlation'),
+                             ('--task_weight','100'),('--normalize_token_loss','1'),
+                             ('--adaptive_regularization','0'),('--reg_ratio_L1','.1'),
+                             ('--method','iGOS+')):
+            with pytest.raises(SystemExit):
+                runner.arguments(base+[option,value])
+            if core in ('distance','tf'):
+                native=flags(runner.recipe(runner.arguments(base))['parameters'])
+                with pytest.raises(SystemExit):
+                    parser.arguments(native+[option,value])
 
 
 def test_area_route_has_no_mask_optimization():
     area=load(ROOT/'GeoScale/area.py','area_check')
     args,command=area.command(['--model','InternVL35_8B','--output_dir','/tmp/area-check','--dry_run',
-        '--random_samples','17','--seed','73'])
+        '--random_samples','17','--seed','73','--probe_areas','.1','.2'])
     assert command[command.index('--mode')+1]=='area'
-    assert '--area_step' in command
+    assert '--probe_areas' in command and '--area_step' not in command
     assert command[command.index('--random_samples')+1]=='17'
     assert command[command.index('--seed')+1]=='73'
 
@@ -187,7 +211,7 @@ def test_coordinate_exclusion_reaches_selection_and_matched_tf():
                 native=parser.arguments(flags(job['parameters']))
                 assert native.exclude_coordinate_tokens==1 and native.exclude_first_n_tokens==0
                 jobs.append(job['parameters'])
-            assert {k for k in jobs[0] if jobs[0][k]!=jobs[1][k]}=={'core','weight'}
+            assert {k for k in jobs[0] if jobs[0][k]!=jobs[1][k]}=={'core'}
         _,command=area.command(['--model',model,'--output_dir','/tmp/coordinate-area',
             '--probe_areas','.15','.2','--exclude_coordinate_tokens','1','--dry_run'])
         assert parser.arguments(command[3:]).exclude_coordinate_tokens==1
