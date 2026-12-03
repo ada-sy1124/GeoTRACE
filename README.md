@@ -8,15 +8,13 @@ GeoTRACE identifies visual evidence associated with geolocation predictions in l
 
 On a Google Street View subset, larger random SAM-region perturbations generally produce greater displacement from the model's original location prediction. This observation motivates using geographic responses to identify relevant answer tokens.
 
-<img width="4153" height="1413" alt="distance_vs_area_en" src="https://github.com/user-attachments/assets/6604c15a-1f3c-46b1-8fe0-2002cb258aab" />
-
+![Perturbation area versus geographic displacement across seven backbones.](assets/distance_vs_area.png)
 
 *Distance from the original predicted location (km): mean on the left, median on the right.*
 
 ## Method overview
 
-<img width="8823" height="3549" alt="GeoTRACE-5" src="https://github.com/user-attachments/assets/dd921420-3fb8-40bb-bc43-9e45a3ea29e7" />
-
+![GeoTRACE: SAM perturbations, geographic token selection and weighting, and continuous mask optimization.](assets/geotrace_overview.png)
 
 GeoTRACE samples combinations of SAM regions near a target area. For each perturbed image, the frozen model provides token support through teacher forcing and a location prediction through free generation. After removing the linear effect of perturbation area, we select tokens with positive covariance with geographic consistency and weight them by their correlation. The weighted tokens guide iGOS++ mask optimization.
 
@@ -31,7 +29,7 @@ cd GeoScale
 
 Prepare an image list in JSONL format, e.g. `{"image_path": "0001.jpg"}`, and precomputed SAM masks at `SAM_ROOT/0001/masks.npz` (key `masks`, shape `regions × height × width`). Set the paths below to your local files. Prompts are configured in [GeoScale/prompt.py](GeoScale/prompt.py).
 
-This Qwen3-VL-8B example runs attribution and all evaluations:
+This Qwen3-VL-8B example runs attribution and all evaluations. GeoTRACE uses fixed W1 weighting and RAW regularization; learning rate and regularization coefficients are specified once in `MODEL_OPT`.
 
 ```bash
 unset MODEL_PATH
@@ -46,13 +44,13 @@ COMMON=(
   --num_random 16 --random_grid_size 32 --resume
 )
 MODEL_OPT=(
-  --method iGOS++ --regularizer raw --size 32 --iterations 5 --ig_iter 10
+  --method iGOS++ --size 32 --iterations 5 --ig_iter 10
   --lr 0.055 --L1 80 --L2 0.01 --L3 1000 --momentum 5 --gamma 0.2
 )
 
 CUDA_VISIBLE_DEVICES=0 python run.py \
   "${COMMON[@]}" "${MODEL_OPT[@]}" \
-  --core distance --weight 1 --normalize_token_loss 0 \
+  --core distance \
   --probe_count 32 --probe_area 0.20 --geo_length_km 50 \
   --output_dir "$OUT/Qwen8B_distance"
 ```
@@ -74,7 +72,7 @@ CUDA_VISIBLE_DEVICES=0 python run.py \
 
 CUDA_VISIBLE_DEVICES=0 python run.py \
   "${COMMON[@]}" "${MODEL_OPT[@]}" \
-  --core tf --normalize_token_loss 0 --selection_from "$TARGET" \
+  --core tf --selection_from "$TARGET" \
   --probe_count 32 --probe_area 0.20 --geo_length_km 50 \
   --output_dir "$OUT/Qwen8B_tf"
 
@@ -97,8 +95,8 @@ If you find GeoTRACE useful, please cite our paper. The final paper metadata wil
 
 ```bibtex
 @misc{geotrace,
-  title  = {What Visual Evidence Guides Geolocation in Large Vision-Language Models?},
-  author = {Siyuan Yuan},
+  title  = {PAPER_TITLE},
+  author = {AUTHOR_NAMES},
   year   = {YEAR},
   url    = {PAPER_URL}
 }
