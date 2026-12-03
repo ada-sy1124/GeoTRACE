@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import torch
 from torch.utils.checkpoint import checkpoint
 
-from code.GeoToken_Weight.sources.raw.hf_adapter import GemmaImage, QwenImage, RawImage, load_model
-from code.GeoToken_Weight.sources.raw.geo_eval import decode_answer
+from GeoToken_Weight.sources.raw.hf_adapter import GemmaImage, QwenImage, RawImage, load_model
+from GeoToken_Weight.sources.raw.geo_eval import decode_answer
 
 
 class Teacher:
@@ -29,9 +29,9 @@ class OneVisionImage(RawImage):
     """Native OneVision anyres inputs and TF alignment, as used by RawGeo."""
 
     def __init__(self, model, processor, image, prompt, max_new_tokens):
-        from code.GeoToken_Weight.sources.raw.llava_next.conversation import conv_qwen
-        from code.GeoToken_Weight.sources.raw.llava_next.mm_utils import process_images_next, tokenizer_image_token
-        from code.GeoToken_Weight.sources.raw.llava_next.constants import DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
+        from GeoToken_Weight.sources.raw.llava_next.conversation import conv_qwen
+        from GeoToken_Weight.sources.raw.llava_next.mm_utils import process_images_next, tokenizer_image_token
+        from GeoToken_Weight.sources.raw.llava_next.constants import DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
 
         self.model, self.processor = model, processor
         self.device = model.get_input_embeddings().weight.device
@@ -46,13 +46,13 @@ class OneVisionImage(RawImage):
                                             return_tensors="pt").unsqueeze(0).to(self.device)
 
     def preprocess(self, image):
-        from code.GeoToken_Weight.sources.raw.llava_next.mm_utils import process_images_next
+        from GeoToken_Weight.sources.raw.llava_next.mm_utils import process_images_next
         x, _ = process_images_next([image], self.processor.image_processor, self.model.config)
         return x[0].to(self.device).half()
 
     @torch.no_grad()
     def generate(self, image):
-        from code.GeoRound.coordinate_generation import generation_kwargs
+        from GeoRound.coordinate_generation import generation_kwargs
         ids = self.model.generate(self.prompt, images=[image.half()], image_sizes=self.image_sizes,
                                   do_sample=False, num_beams=1, max_new_tokens=self.max_new_tokens,
                                   use_cache=True, **generation_kwargs(self))[0].tolist()
@@ -108,13 +108,13 @@ def load(args):
             getattr(args, 'gemma_pan_and_scan', None) is not None):
         from pathlib import Path
         import sys
-        sys.path.append(str(Path(__file__).resolve().parents[3]/"GeoRound"))
-        from backbones import load_extended
+
+        from GeoRound.backbones import load_extended
         return load_extended(args)
     if args.model != "llava_next":
         model, processor = load_model(args)
         return model, processor, GemmaImage if args.model == "gemma3" else QwenImage
-    from code.GeoToken_Weight.sources.raw.llava_next.model.builder import load_pretrained_model_next
+    from GeoToken_Weight.sources.raw.llava_next.model.builder import load_pretrained_model_next
     tokenizer, model, processor, _ = load_pretrained_model_next(
         args.model_path, None, "llava_qwen", device_map=args.device_map,
         torch_dtype="float16", attn_implementation=args.attn_implementation)

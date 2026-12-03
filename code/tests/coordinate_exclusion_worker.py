@@ -103,7 +103,7 @@ def main(directory):
         assert np.isclose(sum(selection['normalized_weights']), 1.)
         objective = Objective(space, reference, lambda *args: None,
                               selection['positions'], selection['weights'])
-        assert torch.isclose(objective.score_weights.sum(), torch.tensor(100.))
+        assert torch.isclose(objective.score_weights.sum(), torch.tensor(float(len(expected))))
         logits.grad = None
         objective.logprobs(space.x, objective.target.tokens)[expected].sum().backward()
         gradient_rows = logits.grad.abs().sum(dim=-1)

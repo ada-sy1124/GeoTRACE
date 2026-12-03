@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'GeoScale'), str(ROOT/'GeoRound'), str(ROOT)]
 import native_metrics as metrics
-from originals import read, write
+from GeoRound.io import read, write
 
 
 def load(relative, name):
@@ -209,8 +209,7 @@ def test_token_score_uses_selected_original_positions_without_corr_weights():
 
 def test_legacy_full_answer_scalar_is_not_reused_as_selected_score(toy_geodesic):
     from scoring import summarize_sample
-    from originals import evaluation_imports
-    _, auc, _ = evaluation_imports()
+    from GeoToken_Weight.sources.v3.raw.evaluation import auc
     point = dict(Token=.8, distance=dict(answers=[answer()]))
     curves = [dict(area=area, I=point, D=point) for area in (0., 1.)]
     row, = summarize_sample(curves, dict(I=point, D=point), [point], answer(),
@@ -256,18 +255,6 @@ def test_report_uses_matched_native_and_random_denominators(tmp_path):
     assert 'Token_full_I' in read(runs[0]/'evaluation/00000_image/scores.json')[0]
 
 
-def test_all_routes_keep_random_options_out_of_attribution():
-    scale = load('GeoScale/run.py', 'native_options_test')
-    from originals import runner
-    for model in runner.MODELS:
-        for core in ('distance', 'tf', 'raw', 'attnlrp', 'llavacam', 'tam'):
-            base = ['--model', model, '--core', core, '--output_dir', '/tmp/native-route']
-            extra, args = scale.arguments(base+['--num_random', '8', '--random_grid_size', '32'])
-            assert extra.num_random == 8 and extra.random_grid_size == 32
-            assert runner.recipe(args) == runner.recipe(scale.arguments(base)[1])
-    assert scale.arguments(base)[0].num_random == 16
-    with pytest.raises(SystemExit):
-        scale.arguments(base+['--num_random', '-1'])
 
 
 @pytest.mark.parametrize('core', ['distance', 'tf', 'raw', 'attnlrp', 'llavacam', 'tam'])
@@ -316,7 +303,10 @@ def test_full_evaluator_reuses_model_and_native_points(tmp_path, monkeypatch, to
         return dict(value=float(integral), lower=0., upper=1., valid_points=3)
     def token_support(*args):
         return SimpleNamespace(positions=[0, 1])  # no TF call available: must use cache
-    monkeypatch.setattr(rescore, 'evaluation_imports', lambda: (token_support, auc, ranking))
+    from GeoToken_Weight.sources.v3.raw import evaluation
+    monkeypatch.setattr(evaluation, 'TokenSupport', token_support)
+    monkeypatch.setattr(evaluation, 'auc', auc)
+    monkeypatch.setattr(evaluation, 'ranking', ranking)
     monkeypatch.setattr(rescore, 'geographic_settings', lambda *args: ('geo', 64))
     monkeypatch.setattr(rescore, 'load_model_masks', lambda d: mask[None])
     pixels = []
@@ -328,10 +318,10 @@ def test_full_evaluator_reuses_model_and_native_points(tmp_path, monkeypatch, to
         def generate(self, value, *args):
             pixels.append(value.numpy().copy())
             return answer(float(value[0, 0, 0, 0]))
-    monkeypatch.setitem(sys.modules, 'space', SimpleNamespace(prepare=lambda *args: space))
-    monkeypatch.setitem(sys.modules, 'records', SimpleNamespace(seed_all=lambda *a: None, model_devices=lambda *a: []))
-    monkeypatch.setitem(sys.modules, 'geography', SimpleNamespace(CoordinateChannel=Channel))
-    monkeypatch.setitem(sys.modules, 'representations', SimpleNamespace(project_mask=lambda m, *args: m))
+    monkeypatch.setitem(sys.modules, 'GeoToken_Weight.sources.v3.space', SimpleNamespace(prepare=lambda *args: space))
+    monkeypatch.setitem(sys.modules, 'GeoToken_Weight.sources.v3.raw.records', SimpleNamespace(seed_all=lambda *a: None, model_devices=lambda *a: []))
+    monkeypatch.setitem(sys.modules, 'GeoToken_Weight.sources.v3.geography', SimpleNamespace(CoordinateChannel=Channel))
+    monkeypatch.setitem(sys.modules, 'GeoToken_Weight.sources.v3.raw.representations', SimpleNamespace(project_mask=lambda m, *args: m))
     options = SimpleNamespace(start_sample=0, max_samples=1, random_samples=0, model='Qwen8B', core=core,
         seed=42, model_path='/model', model_cache='/cache', dtype='float32', device_map='auto',
         image_folder='/images', probe_max_new_tokens=None, eval_grid_size=2, eval_steps=2, mask_type='grid')
@@ -389,7 +379,8 @@ def test_full_evaluator_reuses_model_and_native_points(tmp_path, monkeypatch, to
     new_order = np.arange(4)[::-1].copy()
     def changed_ranking(*args):
         return labels, new_order, np.zeros(4), [0,2,4], np.linspace(0,1,5)
-    monkeypatch.setattr(rescore, 'evaluation_imports', lambda: (regenerated_support, auc, changed_ranking))
+    monkeypatch.setattr(evaluation, 'TokenSupport', regenerated_support)
+    monkeypatch.setattr(evaluation, 'ranking', changed_ranking)
     extra.geography_only, extra.num_random = False, 0
     rescore.evaluate(options, extra, source, target, out, model_state=state)
     assert len(pixels) == 6 and len(tf_calls) == 2

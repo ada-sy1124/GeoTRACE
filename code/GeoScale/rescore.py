@@ -3,18 +3,19 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
-from code.GeoScale.originals import ROUND, MODELS, module, read, write, flags, evaluation_imports
-from code.GeoScale.scoring import PROTOCOL, TOKEN_AUC_SCORING, TOKEN_SUPPORT_FORMULA, summarize_sample
-from geo_scoring import SCORING_ID, DEFAULT_COORDINATES
-from token_prefix import original_selection_positions
-from sample_range import includes, sampling_metadata, selection_description
-from result_storage import load_model_masks
-from blur_baseline import settings as blur_settings, overrides as blur_overrides, cache_matches_baseline
-from prompt_runtime import geographic_settings, geographic_early_stop, matching_reference, cache_matches, stamp as stamp_geo
-from code.GeoRound.coordinate_output import parse_coordinate_answer
-from code.GeoScale.native_metrics import definition as native_definition, random_controls, native_summary, array_digest, fingerprint
-from backbone_options import BACKBONE_KEYS
-from recipes import checkpoint_name
+from GeoRound.models import MODELS
+from GeoRound.io import read, write
+from GeoScale.scoring import PROTOCOL, TOKEN_AUC_SCORING, TOKEN_SUPPORT_FORMULA, summarize_sample
+from GeoRound.geo_scoring import SCORING_ID, DEFAULT_COORDINATES
+from GeoRound.token_prefix import original_selection_positions
+from GeoRound.sample_range import includes, sampling_metadata, selection_description
+from GeoRound.result_storage import load_model_masks
+from GeoRound.blur_baseline import settings as blur_settings, cache_matches_baseline
+from GeoRound.prompt_runtime import geographic_settings, geographic_early_stop, matching_reference, cache_matches, stamp as stamp_geo
+from GeoRound.coordinate_output import parse_coordinate_answer
+from GeoScale.native_metrics import definition as native_definition, random_controls, native_summary, array_digest, fingerprint
+from GeoRound.backbone_options import BACKBONE_KEYS
+from GeoRound.models import checkpoint_name
 
 
 def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
@@ -23,14 +24,14 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
     sampling = sampling_metadata(options)
     selected_indices = set(sampling['sample_indices']) if sampling else None
     requested = selection_description(options, sampling)
-    TokenSupport, auc, ranking = evaluation_imports()
+    from GeoToken_Weight.sources.v3.raw.evaluation import TokenSupport, auc, ranking
     import numpy as np
     saved = read(source / "config.json")
     evaluation_prompt, evaluation_limit = geographic_settings(SimpleNamespace(
         probe_max_new_tokens=(saved.get("probe_max_new_tokens", 64)
                               if options.probe_max_new_tokens is None else options.probe_max_new_tokens)),
         "evaluation")
-    baseline = blur_settings(dict(saved, **blur_overrides(options)))
+    baseline = blur_settings(saved)
     num_random = getattr(extra, 'num_random', 16)
     random_grid_size = getattr(extra, 'random_grid_size', 32)
     family = MODELS[options.model]["model"]
@@ -59,7 +60,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         attribution_prompt=saved["prompt"], token_prompt=target_config["prompt"],
         ell=saved.get("geo_length_km") if options.core == "distance" else None,
         method=saved.get("method"), regularizer=saved.get("regularizer"), mask_type=saved.get("mask_type"),
-        comparison_representation=options.mask_type,
+        comparison_representation="grid",
         taus=extra.taus, p=extra.p, start_sample=start_sample, max_samples=options.max_samples,
         eval_grid_size=options.eval_grid_size, eval_steps=options.eval_steps,
         probe_max_new_tokens=evaluation_limit, geographic_prompt=evaluation_prompt,
@@ -159,26 +160,25 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         def initialize():
             nonlocal loaded, eval_args, runtime, space, support, masks
             if loaded is None:
-                original_eval = module("geoscale_original_evaluator", ROUND / "evaluate_run.py")
-                from config import arguments
-                from adapters import load
-                from records import seed_all
-                values = original_eval.standalone_values(saved, output, options.eval_steps, 1,
+                from GeoRound.evaluate_run import runtime_info, standalone_values
+                from GeoToken_Weight.sources.v3.raw.adapters import load
+                from GeoToken_Weight.sources.v3.raw.records import seed_all
+                values = standalone_values(saved, output, options.eval_steps,
                                                         evaluation_limit)
                 values.update(model_path=options.model_path or str(Path(options.model_cache)/MODELS[options.model]["checkpoint"]),
                               device_map=options.device_map, image_folder=options.image_folder, **baseline)
                 if options.dtype:
                     values["dtype"] = options.dtype
-                eval_args = arguments(flags(values))
+                eval_args = SimpleNamespace(**values)
                 seed_all(options.seed)
                 loaded = load(eval_args)
-                runtime = original_eval.runtime_info(loaded[0])
+                runtime = runtime_info(loaded[0])
                 model_state.update(loaded=loaded, eval_args=eval_args, runtime=runtime)
                 write(root / "runtime.json", runtime)
             if space is None:
                 import torch
-                from space import prepare
-                from records import seed_all
+                from GeoToken_Weight.sources.v3.space import prepare
+                from GeoToken_Weight.sources.v3.raw.records import seed_all
                 eval_args.seed = options.seed+index
                 seed_all(eval_args.seed)
                 image_path = Path(reference["image_path"])
@@ -195,8 +195,8 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
 
         if geo_reference is None and not extra.geography_only:
             initialize()
-            from geography import CoordinateChannel
-            from records import model_devices
+            from GeoToken_Weight.sources.v3.geography import CoordinateChannel
+            from GeoToken_Weight.sources.v3.raw.records import model_devices
             channel = CoordinateChannel(eval_args, loaded, space, destination, model_devices(loaded[0]),
                                         options.seed+index, phase="evaluation")
             stamp = time.perf_counter()
@@ -210,7 +210,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
 
         def pixels_for(key):
             import torch
-            from representations import project_mask
+            from GeoToken_Weight.sources.v3.raw.representations import project_mask
             if key == "X":
                 return space.x
             if key == "B":
@@ -304,8 +304,8 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
                             answer = geo_reference
                         else:
                             if channel is None:
-                                from geography import CoordinateChannel
-                                from records import model_devices
+                                from GeoToken_Weight.sources.v3.geography import CoordinateChannel
+                                from GeoToken_Weight.sources.v3.raw.records import model_devices
                                 channel = CoordinateChannel(eval_args, loaded, space, destination,
                                                             model_devices(loaded[0]), options.seed+index,
                                                             phase="evaluation")
@@ -355,11 +355,11 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
             def generate_random(key, side, random_mask):
                 nonlocal channel
                 import torch
-                from representations import project_mask
+                from GeoToken_Weight.sources.v3.raw.representations import project_mask
                 initialize()
                 if channel is None:
-                    from geography import CoordinateChannel
-                    from records import model_devices
+                    from GeoToken_Weight.sources.v3.geography import CoordinateChannel
+                    from GeoToken_Weight.sources.v3.raw.records import model_devices
                     channel = CoordinateChannel(eval_args, loaded, space, destination,
                                                 model_devices(loaded[0]), options.seed+index,
                                                 phase='evaluation')
@@ -402,7 +402,7 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         native_metrics = read(directory / "metrics.json")
         for row in rows:
             row.update(sample=sample_id, model=options.model, core=options.core,
-                       ell=metadata["ell"], mask_type=options.mask_type, attribution_mask_type=saved.get("mask_type"),
+                       ell=metadata["ell"], mask_type="grid", attribution_mask_type=saved.get("mask_type"),
                        method=saved.get("method"), selection_from=str(selection_root),
                        attribution_seconds=native_metrics.get("attribution_seconds"),
                        mean_strength=row.get('mean_strength', native_metrics.get("mean_strength")),
@@ -438,5 +438,5 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         saved_masks=len(directories), evaluated_masks=len(directories), **sampling))
     print(f"Evaluation finished: {len(directories)} masks evaluated; "
           f"requested {requested}", flush=True)
-    from code.GeoScale.report import report
+    from GeoScale.report import report
     report([root], root / "summary")

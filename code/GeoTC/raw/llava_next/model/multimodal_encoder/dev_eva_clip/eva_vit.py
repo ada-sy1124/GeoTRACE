@@ -19,7 +19,7 @@ import torch
 import torchvision
 import time
 
-from code.GeoTC.raw.llava.utils import rank0_print
+from GeoTC.raw.llava.utils import rank0_print
 
 
 class EvaViTWrapper(nn.Module):

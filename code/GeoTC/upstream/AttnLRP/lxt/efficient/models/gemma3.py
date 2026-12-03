@@ -4,9 +4,9 @@ from torch.nn import Dropout
 from transformers.models.gemma3 import modeling_gemma3
 from transformers.models.gemma3.modeling_gemma3 import Gemma3MLP, Gemma3RMSNorm
 
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.rules import stop_gradient
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
+from GeoTC.upstream.AttnLRP.lxt.efficient.rules import stop_gradient
 
 def gemma3_norm(self, x):
     return x * stop_gradient(torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps))

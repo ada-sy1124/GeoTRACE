@@ -18,8 +18,8 @@ sys.modules['geographiclib.geodesic'] = geo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'GeoToken_Weight/sources/v3'), str(ROOT/'GeoRound'), str(ROOT)]
 import shared
-import calibration
-from area_targets import run_targets, aggregate_targets
+import GeoToken_Weight.sources.v3.calibration as calibration
+from GeoToken_Weight.sources.v3.area_targets import run_targets, aggregate_targets
 from sam_probes import mask_key
 from targets import Target
 from token_selection import select

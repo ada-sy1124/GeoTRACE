@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 
-from code.GeoToken_Weight.sources.v3.raw.prompt import GEO_PROMPT
+from GeoScale.prompt import GEO_PROMPT
 
 
 SCALES_KM = [1, 25, 200, 750, 2500]
@@ -28,7 +28,7 @@ def write_json(path, data):
 
 
 def decode_answer(text, tokens, eos_ids, terminal_marker=None):
-    from code.GeoRound.coordinate_output import parse_coordinate_answer
+    from GeoRound.coordinate_output import parse_coordinate_answer
     finished = bool(tokens) and tokens[-1] in eos_ids
     return parse_coordinate_answer(dict(text=text, token_ids=tokens, finished=finished), terminal_marker)
 

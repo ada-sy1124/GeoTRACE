@@ -7,8 +7,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from hf_adapter import RawImage, QwenImage
-from code.GeoRound.backbone_options import backbone_values, PAN_SCAN_KEYS
+from GeoToken_Weight.sources.v3.raw.hf_adapter import RawImage, QwenImage
+from GeoRound.backbone_options import backbone_values, PAN_SCAN_KEYS
 
 
 def append_text(inputs, prefix, device):
@@ -250,8 +250,8 @@ class InternVLImage(SourceImage):
 
     @torch.no_grad()
     def generate(self, image):
-        from geo_eval import decode_answer
-        from code.GeoRound.coordinate_generation import generation_kwargs
+        from GeoToken_Weight.sources.v3.raw.geo_eval import decode_answer
+        from GeoRound.coordinate_generation import generation_kwargs
         output = self.model.generate(**self.inputs_for(image), do_sample=False, num_beams=1,
             use_cache=True, max_new_tokens=self.max_new_tokens, eos_token_id=self.eos_ids,
             return_dict_in_generate=False, **generation_kwargs(self))

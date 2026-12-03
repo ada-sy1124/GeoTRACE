@@ -29,7 +29,7 @@ from transformers import LlamaModel, LlamaForCausalLM
 from transformers.modeling_outputs import CausalLMOutputWithPast
 from transformers.generation.utils import GenerateOutput
 
-from code.GeoToken_Weight.sources.raw.llava.model.llava_arch import LlavaMetaModel, LlavaMetaForCausalLM
+from GeoToken_Weight.sources.raw.llava.model.llava_arch import LlavaMetaModel, LlavaMetaForCausalLM
 
 
 class LlavaConfig(LlamaConfig):

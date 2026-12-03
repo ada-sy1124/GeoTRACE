@@ -6,7 +6,7 @@ import argparse
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
-from code.GeoToken_Weight.sources.raw.mgm.model import *
+from GeoToken_Weight.sources.raw.mgm.model import *
 from mgm.model.utils import auto_upgrade
 
 

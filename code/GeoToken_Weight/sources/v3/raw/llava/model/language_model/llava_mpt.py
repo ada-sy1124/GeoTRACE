@@ -19,7 +19,7 @@ import torch
 
 from transformers import AutoConfig, AutoModelForCausalLM, \
                          MptConfig, MptForCausalLM, MptModel
-from code.GeoToken_Weight.sources.v3.raw.llava.model.llava_arch import LlavaMetaModel, LlavaMetaForCausalLM
+from GeoToken_Weight.sources.v3.raw.llava.model.llava_arch import LlavaMetaModel, LlavaMetaForCausalLM
 
 
 class LlavaMptConfig(MptConfig):

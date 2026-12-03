@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from code.GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print
+from GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print
 from transformers import CLIPVisionModel, CLIPImageProcessor, CLIPVisionConfig
 
 try:

@@ -32,14 +32,11 @@ class GradientRecorder:
         self.directory = Path(sample_directory) / 'optimization_steps'
         self.directory.mkdir(parents=True, exist_ok=True)
 
-    def __call__(self, step, before, proposal, after, task, regularization, total, components,
-                 *, update_gradient=None, region_areas=None):
+    def __call__(self, step, before, proposal, after, task, regularization, total, components):
         tensors = dict(retention_before=before, retention_proposal=proposal,
                        retention_after=after, gradient_task=task,
                        gradient_regularization=regularization, gradient_total=total,
                        **{f'gradient_{name}': value for name, value in components.items()})
-        if update_gradient is not None:
-            tensors.update(update_gradient=update_gradient, region_areas=region_areas)
         arrays = {name: value.detach().float().cpu().numpy().copy() for name, value in tensors.items()}
         arrays['importance_before'] = 1 - arrays['retention_before'][0]*arrays['retention_before'][1]
         arrays['importance_after'] = 1 - arrays['retention_after'][0]*arrays['retention_after'][1]
@@ -63,10 +60,4 @@ class GradientRecorder:
             applied_update=magnitude(arrays['retention_after']-arrays['retention_before']),
             clipping_correction=magnitude(arrays['retention_after']-arrays['retention_proposal']),
             clipping_fraction=float(np.mean((arrays['retention_proposal'] < 0) | (arrays['retention_proposal'] > 1))))
-        if update_gradient is not None:
-            row.update(
-                gradient_preconditioning='gradient_* are raw; update_gradient=gradient_total/region_areas',
-                update_gradient_statistics=magnitude(arrays['update_gradient']),
-                branch_update_gradient_statistics={branch: magnitude(arrays['update_gradient'][index])
-                                                   for index, branch in enumerate(('D', 'I'))})
         return row

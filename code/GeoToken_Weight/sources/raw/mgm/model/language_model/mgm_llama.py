@@ -28,7 +28,7 @@ from transformers.modeling_outputs import CausalLMOutputWithPast
 from transformers.utils import logging
 from transformers.generation.utils import GenerateOutput
 
-from code.GeoToken_Weight.sources.raw.mgm.model.mgm_arch import MGMMetaModel, MGMMetaForCausalLM
+from GeoToken_Weight.sources.raw.mgm.model.mgm_arch import MGMMetaModel, MGMMetaForCausalLM
 from torch.nn import CrossEntropyLoss
 
 

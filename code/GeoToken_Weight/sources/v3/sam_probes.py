@@ -29,7 +29,7 @@ class Proposals:
                     proposal_sources=self.sources, original_coverage=float(self.coverage.mean()),
                     proposal_areas=self.masks.mean((1, 2)).tolist(),
                     composition="union of whole original proposals; uncovered background is source -1",
-                    attribution_partition="separate; final SAM optimization uses smaller-first residual partition")
+                    attribution_partition="independent continuous grid; SAM proposals are used only for screening")
 
     def union(self, sources):
         result = np.zeros(self.masks.shape[1:], dtype=bool)
@@ -38,7 +38,7 @@ class Proposals:
             result |= self.masks[index]
         return result
 
-    def schedule(self, rng, requests, area_mode="target"):
+    def schedule(self, rng, requests):
         order = rng.permutation(len(self.masks))
         mask = np.zeros(self.masks.shape[1:], dtype=bool)
         areas, counts = [0.], [0]

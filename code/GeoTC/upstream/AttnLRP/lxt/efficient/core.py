@@ -14,7 +14,7 @@
 #   https://github.com/rachtibat/LRP-eXplains-Transformers/blob/main/LICENSE
 #
 from warnings import warn
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.models import get_default_map
+from GeoTC.upstream.AttnLRP.lxt.efficient.models import get_default_map
 
 
 def monkey_patch(module, patch_map=None, verbose=False):

@@ -1,13 +1,16 @@
 """Compare saved results on Distance's sample set; no manual sample range."""
+from pathlib import Path
+import sys
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 import csv
 from collections import defaultdict
-from pathlib import Path
 from statistics import mean
 import math
 
-from code.GeoScale.originals import read, write
-from code.GeoScale.scoring import LEGACY_TOKEN_AUC_SCORING
+from GeoRound.io import read, write
+from GeoScale.scoring import LEGACY_TOKEN_AUC_SCORING
 
 SCORES = ("Geo_I", "Geo_D", "Token_I", "Token_D",
           "Geo_C_I", "Geo_C_D", "mean_strength", "support_area", "high_strength_area", "attribution_seconds")

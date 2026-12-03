@@ -1,5 +1,4 @@
 """GeoToken hard sets with an unchanged TF inner loop and independent evaluation."""
-from code.GeoToken_Weight.sources.v3.config import arguments
 
 def run(args):
     import csv
@@ -8,36 +7,36 @@ def run(args):
     from pathlib import Path
     import sys
     import time
-    import code.GeoToken_Weight.sources.v3.shared as shared
-    from prompt_runtime import reference_token_limit, geographic_early_stop
+    import GeoToken_Weight.sources.v3.shared as shared
+    from GeoRound.prompt_runtime import reference_token_limit, geographic_early_stop
     args.max_new_tokens = reference_token_limit(args)
-    from sample_range import samples, indices
+    from GeoRound.sample_range import samples, indices
     import numpy as np
     import torch
     import transformers
-    from adapters import image_processor_config, load
-    from code.GeoToken_Weight.sources.v3.area_targets import run_targets, aggregate_targets
-    from code.GeoToken_Weight.sources.v3.calibration import run_probes
-    from code.GeoToken_Weight.sources.v3.core import Objective
-    from code.GeoToken_Weight.sources.v3.dual_optimizer import optimize as optimize_dual, update_metadata
-    from code.GeoToken_Weight.sources.v3.dual_output import save_dual
-    from code.GeoToken_Weight.sources.v3.dual_evaluation import PROTOCOL, write_summary
-    from geo_eval import SCALES_KM, mask_statistics, write_json
-    from code.GeoToken_Weight.sources.v3.output import save_absolute
-    from code.GeoToken_Weight.sources.v3.prompts import GEO_PROMPT, probe_parser, probe_prompt, probe_token_limit
-    from records import model_devices, save_results, seed_all, timestamp
-    from code.GeoToken_Weight.sources.v3.space import prepare
-    from code.GeoToken_Weight.sources.v3.targets import Target
-    from token_prefix import prefix_metadata
+    from GeoToken_Weight.sources.v3.raw.adapters import image_processor_config, load
+    from GeoToken_Weight.sources.v3.area_targets import run_targets, aggregate_targets
+    from GeoToken_Weight.sources.v3.calibration import run_probes
+    from GeoToken_Weight.sources.v3.core import Objective
+    from GeoToken_Weight.sources.v3.dual_optimizer import optimize as optimize_dual
+    from GeoToken_Weight.sources.v3.dual_output import save_dual
+    from GeoToken_Weight.sources.v3.dual_evaluation import PROTOCOL, write_summary
+    from GeoToken_Weight.sources.v3.raw.geo_eval import SCALES_KM, mask_statistics, write_json
+    from GeoToken_Weight.sources.v3.output import save_absolute
+    from GeoToken_Weight.sources.v3.prompts import GEO_PROMPT, probe_parser, probe_prompt, probe_token_limit
+    from GeoToken_Weight.sources.v3.raw.records import model_devices, save_results, seed_all, timestamp
+    from GeoToken_Weight.sources.v3.space import prepare
+    from GeoToken_Weight.sources.v3.targets import Target
+    from GeoRound.token_prefix import prefix_metadata
     prefix = prefix_metadata(0, 'source')
-    from code.GeoToken_Weight.sources.v3.token_selection import select
-    from code.GeoToken_Weight.sources.v3.reuse_selection import SelectionCache, restore_selection
-    from token_weighting import task_coefficient_total, token_loss_reduction
-    from code.GeoToken_Weight.sources.v3.geography import CoordinateChannel, FORMULAS
-    from update_diagnostics import UpdateRecorder
-    from code.GeoToken_Weight.sources.v3.gradient_diagnostics import GradientRecorder
-    sys.path.append(str(Path(__file__).resolve().parents[2]))
-    from code.GeoToken_Weight.resume import check_probe_resume, save_run_metadata, skip_sample
+    from GeoToken_Weight.sources.v3.token_selection import select
+    from GeoToken_Weight.sources.v3.reuse_selection import SelectionCache, restore_selection
+    from GeoRound.token_weighting import task_coefficient_total, token_loss_reduction
+    from GeoToken_Weight.sources.v3.geography import CoordinateChannel, FORMULAS
+    from GeoToken_Weight.sources.v3.raw.update_diagnostics import UpdateRecorder
+    from GeoToken_Weight.sources.v3.gradient_diagnostics import GradientRecorder
+
+    from GeoToken_Weight.resume import save_run_metadata, skip_sample
     root = Path(args.output_dir)
     args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
     with Path(args.data_path).open() as handle:
@@ -51,9 +50,6 @@ def run(args):
     if (root / 'config.json').exists() and (not args.resume):
         raise FileExistsError(f'{root} already contains an experiment; use --resume or a new directory')
     root.mkdir(parents=True, exist_ok=True)
-    mask_update = update_metadata(args.mask_type)
-    check_probe_resume(root, args, screening_prompt, screening_parser, answer_prompt, PROTOCOL,
-                       mask_update_metric=mask_update['mask_update_metric'])
     seed_all(args.seed)
     started = time.perf_counter()
     loaded = load(args)
@@ -65,7 +61,7 @@ def run(args):
     regularization_control = dict(mode='fixed')
     reuse_metadata = dict(source=str(reuse.root), prompt_policy='use saved reference prompt with saved answer IDs',
                           screening_executed=False, config_sha256=hashlib.sha256(reuse.config_path.read_bytes()).hexdigest()) if reuse else None
-    save_run_metadata(root / 'config.json', dict(vars(args), project=Path(__file__).resolve().parents[2].name, prompt=answer_prompt, coordinate_early_stop=reuse.config.get('coordinate_early_stop') if reuse else geographic_early_stop(), **prefix, **mask_update, probe_prompt=screening_prompt, probe_generation_limit=reuse.config.get('probe_generation_limit') if reuse else probe_token_limit(args), probe_parser=screening_parser, selection_reuse=reuse_metadata, task=f"{('correlation' if args.weight and args.core != 'tf' else 'equal')} weights; {task_reduction}", training_geography=FORMULAS['distance'], mask_parameterization='separate D/I retention; final control product', initialization='retention=1; importance=0', selection='last_iterate', fixed_updates=True, regularizer_formula='raw L1 + BTV + decaying squared L2', regularization_control=regularization_control, evaluation_protocol=PROTOCOL, evaluation_scales_km=SCALES_KM, evaluation_used_in_optimization=False, torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, image_processor=image_processor_config(processor.image_processor), source_hashes={str(p.relative_to(shared.ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}), args.resume)
+    save_run_metadata(root / 'config.json', dict(vars(args), mask_type='grid', method='iGOS++', regularizer='raw', weight=int(args.core == 'geo'), weight_mode='correlation', normalize_token_loss=0, task_weight=1., probe_signal='distance', probe_mask_type='sam', probe_area_mode='target', probe_sides='deletion', probe_answer_mode='coordinate', project=Path(__file__).resolve().parents[2].name, prompt=answer_prompt, coordinate_early_stop=reuse.config.get('coordinate_early_stop') if reuse else geographic_early_stop(), **prefix, probe_prompt=screening_prompt, probe_generation_limit=reuse.config.get('probe_generation_limit') if reuse else probe_token_limit(args), probe_parser=screening_parser, selection_reuse=reuse_metadata, task=f"{('correlation' if args.core == 'geo' else 'equal')} weights; {task_reduction}", training_geography=FORMULAS['distance'], mask_parameterization='separate D/I retention; final control product', initialization='retention=1; importance=0', selection='last_iterate', fixed_updates=True, regularizer_formula='raw L1 + BTV + decaying squared L2', regularization_control=regularization_control, evaluation_protocol=PROTOCOL, evaluation_scales_km=SCALES_KM, evaluation_used_in_optimization=False, torch_version=torch.__version__, transformers_version=transformers.__version__, cuda_version=torch.version.cuda, image_processor=image_processor_config(processor.image_processor), source_hashes={str(p.relative_to(shared.ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}), args.resume)
     save_run_metadata(root / 'run_timing.json', dict(model_load_seconds=loaded_at - started, resident_models=1), args.resume)
     selected_indices = set(indices(len(data), args)) if args.random_samples or args.probe_areas else None
     rows = []
@@ -91,7 +87,7 @@ def run(args):
             continue
         directory.mkdir(parents=True, exist_ok=True)
         space = prepare(args, loaded, path, prompt=answer_prompt)
-        native, x, b, regions = (space.native, space.x, space.b, space.regions)
+        native, x, b = (space.native, space.x, space.b)
         if hasattr(native, 'image_layout'):
             write_json(directory / 'image_layout.json', native.image_layout)
             print(f'{directory.name}: image layout {native.image_layout}', flush=True)
@@ -111,7 +107,7 @@ def run(args):
         write_json(directory / 'reference.json', dict(reference, prompt=answer_prompt, image_path=str(path)))
         ip = processor.image_processor
         score_weighting = True
-        row = dict(sample_id=sample.get('id', directory.name), image_path=str(path), mode=args.mode, core=args.core, method='iGOS++', mask_type=args.mask_type, regularizer='raw', mask_update_metric=mask_update['mask_update_metric'], weight_requested=bool(args.weight), membership_weighting=False, reference_valid=reference['valid'], reference_generation_calls=0 if reuse else 1, selection_reused=bool(reuse))
+        row = dict(sample_id=sample.get('id', directory.name), image_path=str(path), mode=args.mode, core=args.core, method='iGOS++', mask_type='grid', regularizer='raw', weight_requested=bool((args.core == 'geo')), membership_weighting=False, reference_valid=reference['valid'], reference_generation_calls=0 if reuse else 1, selection_reused=bool(reuse))
         if score_weighting:
             row.update(weight_mode='correlation', correlation_weighting=(args.core == 'geo'))
         if not reference['valid']:
@@ -168,10 +164,6 @@ def run(args):
             summarize()
             continue
         evaluation_selection = selection
-        if regions is not None:
-            write_json(directory / 'regions.json', dict(regions.metadata(), **mask_update,
-                       gradient='ordinary_region_sum; total_gradient_divided_by_region_pixel_fraction_before_NAG'))
-            np.save(directory / 'region_labels.npy', regions.labels.cpu().numpy())
 
         def record(name, value):
             if args.record_updates:
@@ -193,10 +185,8 @@ def run(args):
         source_mask = space.source_mask(result[0].detach())
         row.update(status='attributed', **mask_statistics(source_mask), iterations=args.iterations, optimization_seconds=optimized - prepared, attribution_seconds=calibration_seconds + optimized - prepared, optimization_tf_forward_calls=objective.tf_forward_calls, optimization_generation_calls=0, total_seconds=timestamp(devices) - started)
         write_json(directory / 'metrics.json', dict(row, image_size=space.image.size, patch_shape=list(x.shape), anyres_resolution=space.resolution))
-        save_results(directory, result, x, b, masks, source_mask, space.image, ip, space.raw, regions, args.size)
+        save_results(directory, result, x, b, masks, source_mask, space.image, ip)
         save_dual(directory, branches, result)
         rows.append(row)
         summarize()
         continue
-if __name__ == '__main__':
-    run(arguments())

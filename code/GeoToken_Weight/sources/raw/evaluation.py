@@ -8,8 +8,8 @@ from geographiclib.geodesic import Geodesic
 import numpy as np
 import torch
 
-from code.GeoToken_Weight.sources.raw.geo_eval import SCALES_KM, write_json, write_summary as native_summary
-from code.GeoToken_Weight.sources.raw.representations import project_mask
+from GeoToken_Weight.sources.raw.geo_eval import SCALES_KM, write_json, write_summary as native_summary
+from GeoToken_Weight.sources.raw.representations import project_mask
 
 
 FIELDS = ("Geo_Pred_I", "Geo_Pred_D", "Geo_Pred_score", "Geo_GT_I", "Geo_GT_D")

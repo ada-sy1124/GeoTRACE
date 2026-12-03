@@ -6,9 +6,9 @@ from torch.nn import Dropout
 from transformers.models.qwen3_moe import modeling_qwen3_moe
 from transformers.models.qwen3_moe.modeling_qwen3_moe import Qwen3MoeMLP, Qwen3MoeRMSNorm, Qwen3MoeExperts
 
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import rms_norm_forward, gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.rules import divide_gradient, identity_rule_implicit, stop_gradient
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import rms_norm_forward, gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
+from GeoTC.upstream.AttnLRP.lxt.efficient.rules import divide_gradient, identity_rule_implicit, stop_gradient
 
 
 def experts_forward(

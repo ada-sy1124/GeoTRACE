@@ -7,7 +7,7 @@ import argparse
 import torch
 from tqdm import tqdm
 from transformers import AutoTokenizer, AutoModelForCausalLM
-from code.GeoToken_Weight.sources.v3.raw.llava import LlavaLlamaForCausalLM
+from GeoToken_Weight.sources.v3.raw.llava import LlavaLlamaForCausalLM
 
 
 def apply_delta(base_model_path, target_model_path, delta_path):

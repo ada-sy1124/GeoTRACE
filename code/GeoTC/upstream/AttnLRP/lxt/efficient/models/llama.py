@@ -3,8 +3,8 @@ from torch.nn import Dropout
 from transformers.models.llama import modeling_llama
 from transformers.models.llama.modeling_llama import LlamaMLP, LlamaRMSNorm
 
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import rms_norm_forward, gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import rms_norm_forward, gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
 
 attnLRP = {
     LlamaMLP: partial(patch_method, gated_mlp_forward),

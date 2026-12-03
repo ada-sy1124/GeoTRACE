@@ -1,6 +1,6 @@
 """Attribution records; model-based evaluation is in GeoScale."""
 import csv
-from geo_eval import write_json
+from GeoToken_Weight.sources.v3.raw.geo_eval import write_json
 PROTOCOL="geotoken_final_distance_v1"
 FIELDS=()
 

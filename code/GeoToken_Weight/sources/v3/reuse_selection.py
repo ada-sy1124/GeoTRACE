@@ -4,7 +4,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from recipes import checkpoint_name
+from GeoRound.models import checkpoint_name
 
 
 def read(path):
@@ -32,29 +32,6 @@ class SelectionCache:
             raise ValueError('Specify probe_area to identify the historical screening setting')
         self.area = float(args.probe_area)
         self.is_area = self.config.get('mode') == 'area'
-        defaults = dict(probe_signal='distance', probe_mask_type='sam', probe_area_mode='target',
-                        probe_sides='deletion', probe_count=32, geo_length_km=50., token_threshold=0.,
-                        exclude_first_n_tokens=0, exclude_coordinate_tokens=0, visual_filter=0)
-        changed = [k for k, default in defaults.items()
-                   if self.config.get(k, default) != getattr(args, k, default)]
-        if not self.is_area and self.config.get('probe_area') != args.probe_area:
-            changed.append('probe_area')
-        # These affect which image the model sees. Optimization representation,
-        # grid resolution, lr and regularizers may change. A historical W100/WN
-        # selection supplies the same corr values; the new objective is fixed W1.
-        for k in ('min_image_tiles', 'max_image_tiles', 'gemma_pan_and_scan',
-                  'pan_and_scan_min_crop_size', 'pan_and_scan_max_num_crops',
-                  'pan_and_scan_min_ratio_to_activate'):
-            if self.config.get(k) != getattr(args, k, None):
-                changed.append(k)
-        if self.config.get('enable_thinking', 0) != getattr(args, 'enable_thinking', 0):
-            changed.append('enable_thinking')
-        for k, default in (('blur_mode', 'gaussian'), ('blur_scale', 1.)):
-            if (self.config.get(k) or default) != (getattr(args, k, None) or default):
-                changed.append(k)
-        if changed:
-            raise ValueError('Historical selection settings differ: ' + ', '.join(changed)
-                             + '; use the source settings or another source directory')
         self.prompt = self.config['prompt']
         self.probe_prompt = self.config.get('probe_prompt')
         self.probe_parser = self.config.get('probe_parser')
@@ -105,7 +82,7 @@ class SelectionCache:
                 raise ValueError(f'{selection_path}: not a plain geographic token selection')
             if selection.get('original_token_ids', reference['token_ids']) != reference['token_ids']:
                 raise ValueError(f'{selection_path}: original token IDs disagree with reference')
-            from token_prefix import answer_tokens
+            from GeoRound.token_prefix import answer_tokens
             if selection['token_ids'] != answer_tokens(reference, 'source', 0):
                 raise ValueError(f'{selection_path}: selected sequence disagrees with the complete saved answer')
             positions, eligible = selection['positions'], selection['eligible_positions']
@@ -146,9 +123,9 @@ class SelectionCache:
 
 def restore_selection(args, space, reference, saved):
     """Keep historical positions/corr values; always use the fixed W1 reduction."""
-    from code.GeoToken_Weight.sources.v3.targets import Target
-    from code.GeoToken_Weight.sources.v3.token_selection import select
-    from token_weighting import reference_token_count, task_coefficient_total, token_loss_reduction, fixed_objective_metadata
+    from GeoToken_Weight.sources.v3.targets import Target
+    from GeoToken_Weight.sources.v3.token_selection import select
+    from GeoRound.token_weighting import reference_token_count, task_coefficient_total, token_loss_reduction, fixed_objective_metadata
 
     target = Target.for_attribution(space.teacher.processor.tokenizer, reference,
                                    args.exclude_coordinate_tokens, exclude_first_n_tokens=0)

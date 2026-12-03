@@ -1,6 +1,6 @@
 """New geographic scale; no changes to screening, attribution or raw answers."""
 import math
-from geo_scoring import zero_reason
+from GeoRound.geo_scoring import zero_reason
 
 PROTOCOL = "geoscale_common_geo_tokens_hill_distance_v2_token_endpoint"
 TOKEN_AUC_SCORING = "selected_geometric_mean_endpoint_v1"

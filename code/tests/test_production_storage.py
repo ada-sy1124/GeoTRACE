@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'GeoRound'), str(ROOT/'GeoScale'), str(ROOT),
                 str(ROOT/'GeoToken_Weight/sources/v3'), str(ROOT/'GeoToken_Weight/sources/v3/raw'), str(ROOT/'GeoToken_Weight')]
 from result_storage import save_masks, load_model_masks, save_mask_view
-from originals import runner
 
 
 def load(name, path):
@@ -73,7 +72,7 @@ def test_saved_results_include_previews_and_resume_without_diagnostics(tmp_path,
     m = F.interpolate(1-r,(16,16),mode='bilinear',align_corners=True)
     ip = NS(image_mean=[0,0,0],image_std=[1,1,1])
     image = Image.new('RGB',(16,16),(100,100,100))
-    records.save_results(tmp_path,(r,[],[],[],[],[]),x,b,m,m,image,ip,hf.raw_functions('cpu'),None,4)
+    records.save_results(tmp_path,(r,[],[],[],[],[]),x,b,m,m,image,ip)
     files={p.name for p in tmp_path.iterdir()}
     assert {'source_mask.npy','model_masks.npz','control_grid.npy',
             'insertion.png','deletion.png','visualization.json'} <= files

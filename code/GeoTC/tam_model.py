@@ -141,7 +141,7 @@ def sequence_layout(space, tokens, hidden_length):
         visual = [start+i for i in spatial]
         prompt_start = start+count  # newline immediately following the image placeholder
     elif family == 'internvl35':
-        from code.GeoTC.internvl_maps import visual_layout
+        from GeoTC.internvl_maps import visual_layout
         prompt = native.inputs['input_ids'][0].tolist()
         visual, shapes = visual_layout(native)
         prompt_start = visual[-1]+1  # </img>, after all tiles and thumbnail
@@ -159,7 +159,7 @@ def sequence_layout(space, tokens, hidden_length):
         prompt_start = visual[-1]+1  # end-of-image marker
         if family == 'gemma3':
             if hasattr(native, 'pan_scan_options'):
-                from code.GeoTC.gemma_maps import visual_layout
+                from GeoTC.gemma_maps import visual_layout
                 visual, shapes = visual_layout(native)
             else:
                 side = math.isqrt(len(visual))
@@ -208,11 +208,11 @@ def map_to_source(maps, space):
     if not isinstance(maps, list):
         maps = [maps]
     if space.args.model == 'internvl35':
-        from code.GeoTC.internvl_maps import project_source
+        from GeoTC.internvl_maps import project_source
         return project_source(space.native, [np.asarray(m, dtype=np.float32)/255 for m in maps],
                               space.image, space.x.device)
     if space.args.model == 'gemma3' and hasattr(space.native, 'pan_scan_options'):
-        from code.GeoTC.gemma_maps import project_source
+        from GeoTC.gemma_maps import project_source
         return project_source(space.native, [np.asarray(m, dtype=np.float32)/255 for m in maps],
                               space.image, space.x.device)
     resized = [F.interpolate(torch.as_tensor(m, device=space.x.device).float()[None, None]/255,

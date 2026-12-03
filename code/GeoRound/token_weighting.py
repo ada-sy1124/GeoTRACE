@@ -2,8 +2,6 @@
 
 
 def fixed_objective_metadata(core):
-    # Retain explicit historical field names in saved configs for resume checks.
-    # These are metadata constants, not command-line switches or runtime scales.
     return dict(weight=int(core == 'geo'), weight_mode='correlation',
                 normalize_token_loss=0, task_weight=1.)
 

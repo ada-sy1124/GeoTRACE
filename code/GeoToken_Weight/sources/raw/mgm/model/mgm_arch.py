@@ -31,7 +31,7 @@ import deepspeed
 from .multimodal_encoder.builder import build_vision_tower, build_vision_tower_aux
 from .multimodal_projector.builder import build_vision_projector
 
-from code.GeoToken_Weight.sources.raw.mgm.constants import (IGNORE_INDEX, IMAGE_TOKEN_INDEX, DEFAULT_IMAGE_PATCH_TOKEN, 
+from GeoToken_Weight.sources.raw.mgm.constants import (IGNORE_INDEX, IMAGE_TOKEN_INDEX, DEFAULT_IMAGE_PATCH_TOKEN,
                              DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN)
 
 IS_NEW_TRANSFORMERS = transformers.__version__ >= "4.34.0"
@@ -140,19 +140,19 @@ class MGMMetaModel:
                     print('missing_keys:', status.missing_keys)
             self.mm_projector = self.mm_projector.to(device='cuda')
 
-    def initialize_uni_modules(self, model_args, for_eval=False):  
+    def initialize_uni_modules(self, model_args, for_eval=False):
         pretrain_mm_mlp_adapter = getattr(model_args, "pretrain_mm_mlp_adapter", None)
         self.config.image_size_aux = getattr(model_args, 'image_size_aux', 320)
         self.config.optimize_vision_tower = getattr(model_args, 'optimize_vision_tower', False)
         self.config.optimize_vision_tower_aux = getattr(model_args, 'optimize_vision_tower_aux', False)
 
-        self.vlm_uni_query_projector  = nn.Sequential(nn.LayerNorm(self.config.mm_hidden_size), 
+        self.vlm_uni_query_projector  = nn.Sequential(nn.LayerNorm(self.config.mm_hidden_size),
                                                       nn.Linear(self.config.mm_hidden_size, self.config.mm_hidden_size))
         self.vlm_uni_aux_projector  = nn.Sequential(nn.LayerNorm(self.config.mm_hidden_size_aux),
                                                     nn.Linear(self.config.mm_hidden_size_aux, self.config.mm_hidden_size))
         self.vlm_uni_val_projector  = nn.Sequential(nn.LayerNorm(self.config.mm_hidden_size_aux),
                                                     nn.Linear(self.config.mm_hidden_size_aux, self.config.mm_hidden_size))
-        
+
         if pretrain_mm_mlp_adapter is not None:
             projector_weights = torch.load(pretrain_mm_mlp_adapter, map_location='cpu')
         else:
@@ -184,7 +184,7 @@ class MGMMetaModel:
         def get_w(weights, keyword, main_module, sub_module):
             if getattr(main_module, sub_module, None) is None:
                 return
-            
+
             pretrain_weight = {k.split(keyword + '.')[1]: v for k, v in weights.items() if keyword + '.' in k}
             if len(pretrain_weight) == 0:
                 return
@@ -208,7 +208,7 @@ class MGMMetaModel:
                 weight_type = torch.float16
             getattr(main_module, sub_module).to(device=device_type, dtype=weight_type)
             print(f"Loading {sub_module} weights...")
-        
+
         # load pretrained weights
         get_w(projector_weights, 'vision_tower.vision_tower', self.vision_tower, 'vision_tower')
 
@@ -220,7 +220,7 @@ class MGMMetaModel:
         get_w(projector_weights, 'vlm_uni_query_projector', self, 'vlm_uni_query_projector')
         get_w(projector_weights, 'vlm_uni_aux_projector', self, 'vlm_uni_aux_projector')
         get_w(projector_weights, 'vlm_uni_val_projector', self, 'vlm_uni_val_projector')
-    
+
 class MGMMetaForCausalLM(ABC):
 
     @abstractmethod
@@ -244,23 +244,23 @@ class MGMMetaForCausalLM(ABC):
                 images = torch.cat([grid_images, global_images], dim=0)
             else:
                 images = images.flatten(0,1).contiguous()
-        
+
         if images.dim() == 3:
             images = images.unsqueeze(0)
         image_features = self.get_model().get_vision_tower()(images)
-        
+
         if image_global:
             image_feat_global = image_features[-len(global_images):]
             image_features = image_features[:len(grid_images)]
-        
+
         if images_aux is not None:
             image_aux_features_raw = self.get_model().get_vision_tower_aux()(images_aux).to(
                 dtype=image_features.dtype, device=image_features.device)
-            
+
             if image_global:
-                image_aux_features_global = F.interpolate(image_aux_features_raw.float(), 
-                                                            scale_factor=1/image_grid, 
-                                                            mode='bilinear', 
+                image_aux_features_global = F.interpolate(image_aux_features_raw.float(),
+                                                            scale_factor=1/image_grid,
+                                                            mode='bilinear',
                                                             align_corners=False).to(dtype=image_aux_features_raw.dtype)
                 image_feat_global, image_aux_feat_global = self.unified_resampler(image_feat_global, image_aux_features_global)
 
@@ -272,24 +272,24 @@ class MGMMetaForCausalLM(ABC):
                                                                         image_aux_features_raw.shape[-1]//image_grid)
                 image_aux_features_raw = image_aux_features_raw.permute(0, 2, 4, 1, 3, 5).flatten(1,2).flatten(0,1).contiguous()
             image_features, image_aux_features = self.unified_resampler(image_features, image_aux_features_raw)
-            
+
             if image_grid > 1:
                 image_features = image_features.reshape(batch_size, image_grid**2, *image_features.shape[1:])
                 image_features = image_features.flatten(1,2).contiguous()
                 image_aux_features = image_aux_features.reshape(batch_size, image_grid**2, *image_aux_features.shape[1:])
                 image_aux_features = image_aux_features.flatten(1,2).contiguous()
-            
+
             # add global features, [global, local]
             if image_global:
                 image_features = torch.cat([image_feat_global, image_features], dim=1)
                 image_aux_features = torch.cat([image_aux_feat_global, image_aux_features], dim=1)
-            
+
             # token generation
             image_features = image_features + image_aux_features
-        
+
         # process image features after token generation
         image_features = self.get_model().mm_projector(image_features)
-        
+
         return image_features
 
     def unified_resampler(self, images, images_aux):
@@ -305,19 +305,19 @@ class MGMMetaForCausalLM(ABC):
         # token attention
         embed_query = self.get_model().vlm_uni_query_projector(images)
         embed_aux = self.get_model().vlm_uni_aux_projector(images_aux)
-        embed_value = self.get_model().vlm_uni_val_projector(images_aux) 
+        embed_value = self.get_model().vlm_uni_val_projector(images_aux)
         embed_att = embed_query[:,:,None] @ (embed_aux.transpose(-1,-2) / (embed_aux.shape[-1]**0.5))
         embed_att = embed_att.nan_to_num()
         embed_feat = (embed_att.softmax(-1) @ embed_value).mean(2)
-        
+
         return images, embed_feat
 
     def prepare_inputs_labels_for_multimodal(
         self, input_ids, position_ids, attention_mask, past_key_values, labels, images=None, images_aux=None,
-    ):  
+    ):
         vision_tower = self.get_vision_tower()
         if vision_tower is None or images is None or input_ids.shape[1] == 1:
-            if past_key_values is not None and vision_tower is not None and images is not None and input_ids.shape[1] == 1:                
+            if past_key_values is not None and vision_tower is not None and images is not None and input_ids.shape[1] == 1:
                 target_shape = past_key_values[-1][-1].shape[-2] + 1
                 attention_mask = torch.cat((attention_mask, torch.ones(
                     (attention_mask.shape[0], target_shape - attention_mask.shape[1]),
@@ -384,7 +384,7 @@ class MGMMetaForCausalLM(ABC):
             cur_input_embeds_no_im = torch.split(cur_input_embeds, split_sizes, dim=0)
             cur_new_input_embeds = []
             cur_new_labels = []
-            
+
             max_pos_id = 0
             for i in range(num_images + 1):
                 cur_new_input_embeds.append(cur_input_embeds_no_im[i])
@@ -396,7 +396,7 @@ class MGMMetaForCausalLM(ABC):
                     cur_new_input_embeds.append(cur_image_features)
                     cur_new_labels.append(torch.full((cur_image_features.shape[0],), IGNORE_INDEX, device=cur_labels.device, dtype=cur_labels.dtype))
                     max_pos_id += cur_image_features.shape[0]
-            
+
             cur_new_input_embeds = [x.to(device=cur_input_embeds.device) for x in cur_new_input_embeds]
             cur_new_input_embeds = torch.cat(cur_new_input_embeds)
             cur_new_labels = torch.cat(cur_new_labels)
@@ -429,7 +429,7 @@ class MGMMetaForCausalLM(ABC):
                 if cur_len > 0:
                     new_labels_padded[i, -cur_len:] = cur_new_labels
                     attention_mask[i, -cur_len:] = True
-                    position_ids[i, -cur_len:] = torch.arange(0, cur_len, dtype=position_ids.dtype, device=position_ids.device)  
+                    position_ids[i, -cur_len:] = torch.arange(0, cur_len, dtype=position_ids.dtype, device=position_ids.device)
             else:
                 new_input_embeds_padded.append(torch.cat((
                     cur_new_embed,
@@ -439,7 +439,7 @@ class MGMMetaForCausalLM(ABC):
                     new_labels_padded[i, :cur_len] = cur_new_labels
                     attention_mask[i, :cur_len] = True
                     position_ids[i, :cur_len] = torch.arange(0, cur_len, dtype=position_ids.dtype, device=position_ids.device)
-                    
+
         new_input_embeds = torch.stack(new_input_embeds_padded, dim=0)
 
         if _labels is None:

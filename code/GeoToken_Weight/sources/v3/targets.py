@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass, field
 
-import code.GeoToken_Weight.sources.v3.shared as shared
+import GeoToken_Weight.sources.v3.shared as shared
 import torch
-from code.GeoToken_Weight.coordinate_tokens import coordinate_exclusion
-from token_prefix import answer_tokens, prefix_metadata
+from GeoToken_Weight.coordinate_tokens import coordinate_exclusion
+from GeoRound.token_prefix import answer_tokens, prefix_metadata
 
 
 @dataclass

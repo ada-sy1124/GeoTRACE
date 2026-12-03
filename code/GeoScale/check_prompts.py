@@ -1,12 +1,14 @@
 """Print actual import paths and compare prompts with a saved run. No model loading or writes."""
+from pathlib import Path
+import sys
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 from collections import Counter
 import difflib
 import hashlib
 import importlib
 import json
-from pathlib import Path
-import sys
 
 
 def fingerprint(text):
@@ -46,12 +48,11 @@ def main():
     # Read the actual file text, independently of import caches and package lookup.
     exec(compile(expected_file.read_text(encoding='utf-8'), str(expected_file), 'exec'), namespace)
     source = workspace/args.project/'sources/v3'
-    sys.path.insert(0, str(source))
-    import shared
-    import prompts
-    import code.GeoScale.prompt as prompt
-    import prompt_runtime
-    coordinate = importlib.import_module('coordinate_protocol')
+
+    from GeoToken_Weight.sources.v3 import prompts
+    import GeoScale.prompt as prompt
+    from GeoRound import prompt_runtime
+    coordinate = importlib.import_module('GeoToken_Weight.sources.v3.coordinate_protocol')
     print('Python:', sys.executable)
     print('Workspace:', workspace)
     print('Expected central file:', expected_file)

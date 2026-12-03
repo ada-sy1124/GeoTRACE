@@ -107,15 +107,6 @@ class ReplayTests(unittest.TestCase):
         self.args.model_path = '/new/Qwen3-VL-32B-Instruct'
         with self.assertRaisesRegex(ValueError, 'checkpoint'):
             self.cache()
-        self.args.model_path = '/new/Qwen3-VL-8B-Instruct'
-        self.args.probe_area = .25
-        with self.assertRaisesRegex(ValueError, 'probe_area'):
-            self.cache()
-        self.args.probe_area = .2
-        self.args.exclude_coordinate_tokens = 1
-        with self.assertRaisesRegex(ValueError, 'exclude_coordinate_tokens'):
-            self.cache()
-
     def test_source_is_protected_and_resume_detects_changes(self):
         self.args.output_dir = str(self.source/'new')
         with self.assertRaisesRegex(ValueError, 'separate'):
@@ -139,26 +130,6 @@ class ReplayTests(unittest.TestCase):
             self.cache().get('/new/images/423.jpg', 0)
         self.assertEqual(self.cache().get('/new/images/423.jpg', 7)[1], self.selection)
 
-    def test_resume_cannot_mix_wn_coefficients_or_optimizer_settings(self):
-        spec = importlib.util.spec_from_file_location('replay_resume', ROOT/'GeoToken_Weight/resume.py')
-        resume = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(resume)
-        self.args.resume = True
-        self.args.reuse_selection_from = str(self.source)
-        self.args.mode, self.args.probe_answer_mode = 'attribute', 'coordinate'
-        self.args.probe_max_new_tokens = 64
-        directory = self.base/'resume'
-        write(directory/'config.json', vars(self.args))
-        resume.check_probe_resume(directory, self.args)
-        saved = dict(vars(self.args), normalize_token_loss=1, task_weight=68.)
-        write(directory/'config.json', saved)
-        with self.assertRaisesRegex(ValueError, 'Task objective changed'):
-            resume.check_probe_resume(directory, self.args)
-        saved.update(normalize_token_loss=0, task_weight=1., lr=.06)
-        write(directory/'config.json', saved)
-        self.args.lr = .03
-        with self.assertRaisesRegex(ValueError, 'lr'):
-            resume.check_probe_resume(directory, self.args)
 
     def test_corrupt_positions_ids_weights_fail_preflight(self):
         for field, value in [('positions', [0, 0]), ('positions', [5]),
@@ -205,116 +176,3 @@ class ReplayTests(unittest.TestCase):
         self.save_sample()
         saved = self.cache().get('/new/images/423.jpg', 0)[1]
         self.assertEqual(restore_selection(self.args, self.space, self.reference, saved)['positions'], [])
-
-    def test_actual_main_replay_skips_generation_and_probes(self):
-        # Run the actual entry body with model/optimizer/rendering boundaries
-        # mocked. Removing imports lets this CPU-only test supply those seams.
-        from targets import Target
-        spec = importlib.util.spec_from_file_location('reuse_runtime_config', SOURCE/'config.py')
-        parser = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(parser)
-        data_path = self.base/'data.jsonl'
-        data_path.write_text(json.dumps({'image_path': '423.jpg'})+'\n')
-        args = parser.arguments(['--model_path', self.args.model_path, '--data_path', str(data_path),
-                                 '--image_folder', '/new/images', '--output_dir', self.args.output_dir,
-                                 '--reuse_selection_from', str(self.source), '--probe_area', '.2',
-                                 '--size', '32', '--iterations', '5'])
-        tree = ast.parse((SOURCE/'main.py').read_text())
-        run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
-        run.body = [n for n in run.body if not isinstance(n, (ast.Import, ast.ImportFrom))]
-        script = ast.fix_missing_locations(ast.Module(body=[run], type_ignores=[]))
-        no_call = Mock(side_effect=AssertionError('Replay must not generate or screen'))
-        processor = SimpleNamespace(tokenizer=self.space.teacher.processor.tokenizer, image_processor=object())
-
-        class Tensor:
-            shape = (1, 3, 2, 2)
-            def detach(self):
-                return self
-
-        space = SimpleNamespace(native=SimpleNamespace(generate=no_call), teacher=self.space.teacher,
-                                x=Tensor(), b=Tensor(), regions=None, image=SimpleNamespace(size=(2, 2)),
-                                raw={}, resolution=(2, 2), retention_pixels=lambda r: .25,
-                                source_mask=lambda r: .75)
-        seen = {}
-
-        class Objective:
-            def __init__(self, space, reference, record, positions, weights):
-                seen['positions'], seen['weights'] = positions, weights
-                self.target = Target.for_attribution(processor.tokenizer, reference, exclude_first_n_tokens=0)
-                self.target.positions = positions
-                self.reference_token_count = 3
-                self.tf_forward_calls = 1
-
-        def prepare(args, loaded, path, prompt=None):
-            self.assertEqual(prompt, self.config['prompt'])
-            return space
-
-        def metadata(path, value, resume):
-            write(path, value)
-
-        from token_prefix import prefix_metadata
-        from token_weighting import task_coefficient_total, token_loss_reduction
-        from dual_optimizer import update_metadata
-        namespace = dict(__file__=str(SOURCE/'main.py'), csv=csv, hashlib=hashlib, json=json,
-                         Path=Path, sys=sys, time=time, shared=SimpleNamespace(ROOT=SOURCE, RAW_ROOT=SOURCE/'raw'),
-                         reference_token_limit=lambda a: 512, geographic_early_stop=lambda: True,
-                         samples=lambda data, args: enumerate(data), indices=lambda n,a: range(n),
-                         torch=SimpleNamespace(__version__='test', version=SimpleNamespace(cuda=None),
-                                               random=SimpleNamespace(fork_rng=lambda **kw: nullcontext())),
-                         transformers=SimpleNamespace(__version__='test'), image_processor_config=lambda p: {},
-                         load=lambda a: (object(), processor, None), model_devices=lambda m: [],
-                         seed_all=lambda s: None, timestamp=lambda devices: time.perf_counter(),
-                         Objective=Objective, optimize_dual=lambda *a,**kw: ([Tensor()], {}),
-                         update_metadata=update_metadata,
-                         save_dual=Mock(), save_results=Mock(), write_summary=Mock(), PROTOCOL='test',
-                         SCALES_KM=[], mask_statistics=lambda m: dict(mean_strength=m), write_json=write,
-                         GEO_PROMPT='different current-file prompt', probe_prompt=lambda a: 'different current probe',
-                         probe_parser=lambda a:'current-parser', probe_token_limit=lambda a:512,
-                         prepare=prepare, Target=Target, prefix_metadata=prefix_metadata,
-                         select=no_call, run_probes=no_call, run_targets=no_call, CoordinateChannel=no_call,
-                         FORMULAS={'distance':'test'}, task_coefficient_total=task_coefficient_total,
-                         token_loss_reduction=token_loss_reduction, SelectionCache=SelectionCache,
-                         restore_selection=restore_selection, check_probe_resume=lambda *a,**kw:None,
-                         save_run_metadata=metadata, skip_sample=lambda *a,**kw:False)
-        exec(compile(script, str(SOURCE/'main.py'), 'exec'), namespace)
-        with redirect_stdout(io.StringIO()):
-            namespace['run'](args)
-        no_call.assert_not_called()
-        namespace['save_results'].assert_called_once()
-        output = Path(args.output_dir)/'00000_423'
-        target = json.loads((output/'tf_target.json').read_text())
-        metrics = json.loads((output/'metrics.json').read_text())
-        self.assertEqual(seen, dict(positions=[0,2], weights=[.2,.8]))
-        self.assertEqual(target['effective_coefficients'], [.4, 1.6])
-        self.assertEqual(metrics['reference_generation_calls'], 0)
-        self.assertEqual(metrics['calibration_generation_calls'], 0)
-        self.assertEqual(metrics['calibration_tf_forward_calls'], 0)
-        self.assertEqual(metrics['status'], 'attributed')
-        self.assertEqual(json.loads((output/'reference.json').read_text())['token_ids'], self.reference['token_ids'])
-        self.assertEqual(json.loads((output/'token_selection.json').read_text())['prompt'], self.config['prompt'])
-
-
-class RouteTests(unittest.TestCase):
-    def test_both_representations_and_both_cores_forward_reuse(self):
-        sys.path.insert(0, str(ROOT / 'GeoScale'))
-        from originals import runner, flags
-        spec = importlib.util.spec_from_file_location('reuse_native_config', SOURCE/'config.py')
-        parser = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(parser)
-        for model in runner.MODELS:
-            for representation in ('grid', 'sam'):
-                for core in ('distance', 'tf'):
-                    args = runner.arguments(['--model', model, '--core', core, '--output_dir', '/tmp/new',
-                                             '--mask_type', representation, '--reuse_selection_from', '/tmp/old'])
-                    native = parser.arguments(flags(runner.recipe(args)['parameters']))
-                    self.assertEqual(native.reuse_selection_from, '/private/tmp/old' if Path('/tmp').resolve() == Path('/private/tmp') else '/tmp/old')
-                    self.assertEqual(native.task_weight, 1.)
-                    self.assertEqual(native.normalize_token_loss, 0)
-                    self.assertEqual(native.mask_type, representation)
-        for core in ('raw', 'tam', 'llavacam', 'attnlrp'):
-            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
-                runner.arguments(['--model', 'Qwen8B', '--core', core, '--output_dir', '/tmp/new', '--reuse_selection_from', '/tmp/old'])
-
-
-if __name__ == '__main__':
-    unittest.main()

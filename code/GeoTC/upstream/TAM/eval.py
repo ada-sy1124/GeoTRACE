@@ -2,7 +2,7 @@ import os, sys, cv2, json, random
 from PIL import Image
 import numpy as np
 from nltk.corpus import wordnet as wn
-from code.GeoTC.upstream.TAM.tam import TAM
+from GeoTC.upstream.TAM.tam import TAM
 import unicodedata
 import string
 import nltk
@@ -270,7 +270,7 @@ def eval_qwen2vl(model_name='Qwen/Qwen2-VL-2B-Instruct', input_data=[], vis_path
     """
 
     # load model
-    from code.GeoTC.upstream.TAM.qwen_utils import process_vision_info
+    from GeoTC.upstream.TAM.qwen_utils import process_vision_info
     from transformers import Qwen2VLForConditionalGeneration, AutoProcessor
 
     model = Qwen2VLForConditionalGeneration.from_pretrained(

@@ -1,8 +1,8 @@
 """Stage prompts all come from GeoScale/prompt.py."""
-import code.GeoToken_Weight.sources.v3.shared as shared
-from prompt import GEO_PROMPT
-from code.GeoToken_Weight.sources.v3.coordinate_protocol import COORDINATE_PROMPT, PARSER_ID
-from prompt_runtime import geographic_settings
+import GeoToken_Weight.sources.v3.shared as shared
+from GeoScale.prompt import GEO_PROMPT
+from GeoToken_Weight.sources.v3.coordinate_protocol import COORDINATE_PROMPT, PARSER_ID
+from GeoRound.prompt_runtime import geographic_settings
 
 
 def probe_prompt(args):

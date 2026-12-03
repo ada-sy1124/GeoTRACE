@@ -33,14 +33,13 @@ def settings(**overrides):
         L1=80., L2=.1, L3=1000., gamma=.2) | overrides))
 
 
-def space_for(args, representation):
+def space_for(args):
     # Execute the real Space.penalties implementation without importing any
-    # backbone libraries. SAM areas are deliberately unequal.
+    # backbone libraries.
     tree = ast.parse((SOURCE/'space.py').read_text())
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'Space')
     function = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == 'penalties')
-    sam = load(ROOT/'GeoToken_Weight/sources/raw/sam_optimizer.py', 'adaptive_sam_test')
-    namespace = dict(copy=copy, sam_regularization=sam.regularization)
+    namespace = dict(copy=copy)
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(SOURCE/'space.py'), 'exec'), namespace)
     # Load the actual RAW BTV/decay/interpolation bodies, applying only the
     # project's existing CPU device adapter, as done by raw_functions().
@@ -54,16 +53,9 @@ def space_for(args, representation):
                         and n.name in ('exp_decay', 'bilateral_tv_norm', 'upscale')]
     helper_tree = ast.fix_missing_locations(helpers['DevicePlacement']().visit(helper_tree))
     exec(compile(helper_tree, str(SOURCE/'raw/methods_helper.py'), 'exec'), helpers)
-    labels = torch.tensor([[0, 0, 0, 1], [0, 0, 1, 1], [2, 2, 2, 1], [2, 2, 2, 1]])
-    regions = None
-    if representation == 'sam':
-        regions = SimpleNamespace(areas=torch.bincount(labels.flatten()).float()/16,
-            regularization_grid=lambda r, size: F.interpolate(
-                r.flatten()[labels][None, None], size=(size, size), mode='bilinear', align_corners=True))
-    shape = (1, 1, 1, 3) if regions else (1, 1, 4, 4)
-    space = SimpleNamespace(args=args, regions=regions, resolution=(8, 8),
+    space = SimpleNamespace(args=args, resolution=(8, 8),
         x=torch.linspace(0., 1., 3*8*8).reshape(1, 3, 8, 8),
-        initial=lambda: torch.ones(shape), source_mask=lambda r: 1-r,
+        initial=lambda: torch.ones(1, 1, 4, 4), source_mask=lambda r: 1-r,
         raw=helpers)
     space.penalties = lambda r, step: namespace['penalties'](space, r, step)
     return space
@@ -88,19 +80,15 @@ class Objective:
 
 
 
-@pytest.mark.parametrize('representation', ['grid', 'sam'])
-def test_fixed_regularizers_match_explicit_nag_and_recording(tmp_path, representation):
+def test_fixed_regularizers_match_explicit_nag_and_recording(tmp_path):
     args = settings(lr=.015, L1=2., L2=.01, L3=.1)
-    space = space_for(args, representation)
+    space = space_for(args)
     expected = torch.stack((space.initial(), space.initial())).requires_grad_()
     previous = torch.zeros(1)
-    areas = optimizer.region_update_areas(space, expected)
     for step in range(args.iterations):
         penalty = sum(space.penalties(expected[0]*expected[1], step))
         regularizer, = torch.autograd.grad(penalty, expected)
         gradient = Objective.gradient(expected) + regularizer
-        if areas is not None:
-            gradient = gradient / areas
         with torch.no_grad():
             cita = expected - args.lr * gradient
             expected.copy_((cita + step/(step+args.momentum)*(cita-previous)).clamp(0,1))

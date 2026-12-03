@@ -9,8 +9,8 @@ from unittest.mock import patch
 import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from code.GeoRound.coordinate_output import first_block, parse_coordinate_answer
-from code.GeoRound.coordinate_generation import CoordinateBoundary, generation_kwargs, geographic_answer
+from GeoRound.coordinate_output import first_block, parse_coordinate_answer
+from GeoRound.coordinate_generation import CoordinateBoundary, generation_kwargs, geographic_answer
 
 class Tokenizer:
     all_special_ids = [0]

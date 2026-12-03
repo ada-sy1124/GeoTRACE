@@ -54,10 +54,10 @@ from transformers.utils import (
 from transformers.utils.model_parallel_utils import assert_device_map, get_device_map
 from transformers.models.gpt2.configuration_gpt2 import GPT2Config
 
-import code.GeoTC.upstream.AttnLRP.lxt.explicit.modules as lm
-import code.GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
-import code.GeoTC.upstream.AttnLRP.lxt.explicit.rules as rules
-from code.GeoTC.upstream.AttnLRP.lxt.explicit.core import Composite
+import GeoTC.upstream.AttnLRP.lxt.explicit.modules as lm
+import GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
+import GeoTC.upstream.AttnLRP.lxt.explicit.rules as rules
+from GeoTC.upstream.AttnLRP.lxt.explicit.core import Composite
 
 class AttentionValueMatmul(nn.Module):
     def forward(self, attn, value):

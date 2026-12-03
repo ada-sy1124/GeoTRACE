@@ -80,8 +80,8 @@ import sys
 from functools import partial
 import transformers.models.bert.modeling_bert as modeling_bert
 
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.rules import divide_gradient, identity_rule_implicit
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, replace_module, layer_norm_forward, dropout_forward
+from GeoTC.upstream.AttnLRP.lxt.efficient.rules import divide_gradient, identity_rule_implicit
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, replace_module, layer_norm_forward, dropout_forward
 
 attnLRP = {
     torch.nn.LayerNorm: partial(patch_method, layer_norm_forward),

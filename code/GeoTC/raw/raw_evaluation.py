@@ -10,18 +10,11 @@ import time
 import numpy as np
 import torch
 
-from code.GeoTC.raw.evaluation import write_summary as write_common_summary
-from code.GeoTC.raw.geo_eval import write_json
+from GeoTC.raw.evaluation import write_summary as write_common_summary
+from GeoTC.raw.geo_eval import write_json
 
 
 PROTOCOL = "raw_source_del_ins_v1"
-
-
-def control_grid(retention, regions, size):
-    """Grid variables are used directly; SAM heatmaps use a spatial grid view."""
-    if regions is None:
-        return retention.detach()
-    return regions.regularization_grid(retention.detach(), size)
 
 
 def finite(value):
@@ -46,7 +39,7 @@ def evaluate(raw, native, args, image, baseline, retention, tokens, positions,
         del_ins_integration="literal raw metric accumulation, including final-batch conditional",
         del_ins_final_batch="source adds remaining_cell_count without multiplying by score",
         del_ins_index="literal source index; final value can exceed 1 when count % step != 0",
-        del_ins_representation="native_control_grid" if args.mask_type == "grid" else "area_pooled_sam_heatmap",
+        del_ins_representation="native_control_grid",
         source_sha256=hashlib.sha256((Path(__file__).parent/"methods_helper.py").read_bytes()).hexdigest())
     np.save(root/"raw_eval_retention.npy", retention.cpu().numpy())
     np.save(root/"raw_eval_order.npy", torch.argsort(retention.flatten()).cpu().numpy())

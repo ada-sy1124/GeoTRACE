@@ -6,7 +6,7 @@ import math
 import ast
 
 from transformers import StoppingCriteria
-from code.GeoTC.raw.llava.constants import IMAGE_TOKEN_INDEX
+from GeoTC.raw.llava.constants import IMAGE_TOKEN_INDEX
 
 
 def select_best_resolution(original_size, possible_resolutions):

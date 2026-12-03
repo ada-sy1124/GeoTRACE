@@ -21,8 +21,8 @@ import warnings
 
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig, BitsAndBytesConfig
 import torch
-from code.GeoToken_Weight.sources.raw.mgm.model import *
-from code.GeoToken_Weight.sources.raw.mgm.constants import DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
+from GeoToken_Weight.sources.raw.mgm.model import *
+from GeoToken_Weight.sources.raw.mgm.constants import DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
 
 def load_pretrained_model_mgm(model_path, model_base, model_name, load_8bit=False, load_4bit=False, device_map="auto", device="cuda", use_flash_attn=False, **kwargs):
     kwargs = {"device_map": device_map, **kwargs}

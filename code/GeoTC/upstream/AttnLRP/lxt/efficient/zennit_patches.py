@@ -20,7 +20,7 @@ try:
     from zennit.core import ParamMod, stabilize, BasicHook
 except ImportError:
     warn("'zennit' library is not available. Please install it to use for vision transformers.")
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method
 
 
 def forward(self, module, input, output):

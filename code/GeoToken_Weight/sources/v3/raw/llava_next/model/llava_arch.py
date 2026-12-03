@@ -24,10 +24,10 @@ from .multimodal_encoder.builder import build_vision_tower
 from .multimodal_resampler.builder import build_vision_resampler
 from .multimodal_projector.builder import build_vision_projector
 
-from code.GeoToken_Weight.sources.v3.raw.llava_next.constants import IGNORE_INDEX, IMAGE_TOKEN_INDEX, DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
+from GeoToken_Weight.sources.v3.raw.llava_next.constants import IGNORE_INDEX, IMAGE_TOKEN_INDEX, DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
 
-from code.GeoToken_Weight.sources.v3.raw.llava_next.mm_utils import get_anyres_image_grid_shape
-from code.GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print, rank_print
+from GeoToken_Weight.sources.v3.raw.llava_next.mm_utils import get_anyres_image_grid_shape
+from GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print, rank_print
 import random
 
 

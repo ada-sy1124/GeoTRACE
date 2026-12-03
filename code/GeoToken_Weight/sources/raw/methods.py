@@ -5,7 +5,7 @@ Modified from Tyler Lawson, Saeed khorram. https://github.com/saeed-khorram/IGOS
 """
 
 from torch.autograd import Variable
-from code.GeoToken_Weight.sources.raw.methods_helper import *
+from GeoToken_Weight.sources.raw.methods_helper import *
 
 def iGOS_pp(
         args,

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from transformers import CLIPImageProcessor
-from code.GeoTC.raw.llava_next.utils import rank0_print
+from GeoTC.raw.llava_next.utils import rank0_print
 
 try:
     import open_clip

@@ -7,7 +7,7 @@ from types import FunctionType, MethodType
 
 import torch
 
-from code.GeoTC.official import ROOT, functions
+from GeoTC.official import ROOT, functions
 
 
 @lru_cache(maxsize=1)

@@ -1,7 +1,7 @@
 import torch.nn as nn
-from code.GeoTC.upstream.AttnLRP.lxt.explicit.rules import WrapModule
-from code.GeoTC.upstream.AttnLRP.lxt.explicit.modules import INIT_MODULE_MAPPING
-from code.GeoTC.upstream.AttnLRP.lxt.explicit.check import WHITELIST, BLACKLIST, SYMBOLS
+from GeoTC.upstream.AttnLRP.lxt.explicit.rules import WrapModule
+from GeoTC.upstream.AttnLRP.lxt.explicit.modules import INIT_MODULE_MAPPING
+from GeoTC.upstream.AttnLRP.lxt.explicit.check import WHITELIST, BLACKLIST, SYMBOLS
 from transformers.utils.fx import HFTracer, get_concrete_args
 from torch.fx import GraphModule
 from warnings import warn

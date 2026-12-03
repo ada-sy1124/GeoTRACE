@@ -3,8 +3,8 @@ from torch.nn import Dropout
 from transformers.models.qwen2 import modeling_qwen2
 from transformers.models.qwen2.modeling_qwen2 import Qwen2MLP, Qwen2RMSNorm
 
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import rms_norm_forward, gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import rms_norm_forward, gated_mlp_forward, cp_gated_mlp_forward, dropout_forward
 
 attnLRP = {
     Qwen2MLP: partial(patch_method, gated_mlp_forward),

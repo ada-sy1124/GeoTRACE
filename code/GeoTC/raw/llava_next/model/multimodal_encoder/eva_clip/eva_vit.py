@@ -7,7 +7,7 @@ import torch
 from torch import nn
 from einops import rearrange, repeat
 import logging
-from code.GeoTC.raw.llava.utils import rank0_print
+from GeoTC.raw.llava.utils import rank0_print
 
 
 def broadcat(tensors, dim=-1):

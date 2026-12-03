@@ -6,8 +6,8 @@ import argparse
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
-from code.GeoToken_Weight.sources.v3.raw.llava.model import *
-from code.GeoToken_Weight.sources.v3.raw.llava.model.utils import auto_upgrade
+from GeoToken_Weight.sources.v3.raw.llava.model import *
+from GeoToken_Weight.sources.v3.raw.llava.model.utils import auto_upgrade
 
 
 def consolidate_ckpt(src_path, dst_path):

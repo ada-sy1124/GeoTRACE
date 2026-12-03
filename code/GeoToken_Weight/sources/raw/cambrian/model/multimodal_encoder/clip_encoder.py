@@ -7,7 +7,7 @@ from open_clip import create_model_from_pretrained, get_tokenizer
 from ezcolorlog import root_logger as logger
 
 from .base_encoder import BaseVisionTower
-from code.GeoToken_Weight.sources.raw.cambrian.utils import IS_XLA_AVAILABLE
+from GeoToken_Weight.sources.raw.cambrian.utils import IS_XLA_AVAILABLE
 
 
 def extract_interp(model_name):

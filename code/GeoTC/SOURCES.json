@@ -14,7 +14,7 @@
       "Include every Qwen3 DeepStack visual injection",
       "OneVision native anyres geometry; equal global/local map mean",
       "Positive signed relevance with maximum normalization for I/D; formal outputs retain numerical summaries, not full signed arrays",
-      "Optional post-hoc grid/SAM projection; no mask optimization or regularizer",
+      "Native source-image attribution; no mask optimization or added regularizer",
       "InternVL3.5: same official Qwen3 decoder rules at projected image-token inputs; row-major local tiles stitched before equal global/local fusion"
     ]
   },
@@ -31,7 +31,7 @@
       "Retain native Gemma output-logit softcapping in indexed head projection",
       "Mistral-Small-3.2: native Tekken prompt, shared Pixtral merged-patch geometry excluding row/end markers; preserve the real final [/INST] ID read by official round zero",
       "InternVL3.5: projected image-token sequence, native user-end marker, tile-grid maps stitched before equal local/global-thumbnail fusion",
-      "Existing answer-level task adaptation: mean official per-token maps, then min-max after native/grid/SAM projection; independent of the removed generic mask switch; constant aggregate -> zero"
+      "Existing answer-level task adaptation: mean official per-token maps, then min-max after native source-image projection; independent of the removed generic mask switch; constant aggregate -> zero"
     ]
   },
   "LLaVA-CAM": {

@@ -2,10 +2,10 @@
 
 import torch
 
-from code.GeoToken_Weight.sources.v3.tf_core import PlainTF
-from code.GeoToken_Weight.sources.v3.dual_optimizer import task_gradient
-from code.GeoToken_Weight.sources.v3.targets import token_scores
-from token_weighting import task_coefficient_total
+from GeoToken_Weight.sources.v3.tf_core import PlainTF
+from GeoToken_Weight.sources.v3.dual_optimizer import task_gradient
+from GeoToken_Weight.sources.v3.targets import token_scores
+from GeoRound.token_weighting import task_coefficient_total
 
 
 class Objective(PlainTF):
@@ -32,11 +32,6 @@ class Objective(PlainTF):
         scores = token_scores(self.teacher, image, self.target)
         return scores*self.score_weights.to(scores.device)
 
-    def gradient(self, retention, step):
-        gradient, info = super().gradient(retention)
-        self.tf_forward_calls += info["tf_forward_calls"]
-        self.record("core_trace.jsonl", dict(step=step+1, **info))
-        return gradient, info
 
     def dual_gradient(self, retention, step):
         gradient, info = task_gradient(self, retention)

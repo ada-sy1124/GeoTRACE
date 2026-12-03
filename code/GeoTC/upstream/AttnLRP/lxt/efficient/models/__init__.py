@@ -2,14 +2,14 @@
 # find_pruneable_heads_and_indices) and to register qwen3_5.
 import warnings
 
-import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.llama as llama
-import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.qwen2 as qwen2
-import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.qwen3 as qwen3
-import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.qwen3_moe as qwen3_moe
-import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.gemma3 as gemma3
-import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.gpt2 as gpt2
+import GeoTC.upstream.AttnLRP.lxt.efficient.models.llama as llama
+import GeoTC.upstream.AttnLRP.lxt.efficient.models.qwen2 as qwen2
+import GeoTC.upstream.AttnLRP.lxt.efficient.models.qwen3 as qwen3
+import GeoTC.upstream.AttnLRP.lxt.efficient.models.qwen3_moe as qwen3_moe
+import GeoTC.upstream.AttnLRP.lxt.efficient.models.gemma3 as gemma3
+import GeoTC.upstream.AttnLRP.lxt.efficient.models.gpt2 as gpt2
 try:
-    import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.vit_torch as vit_torch
+    import GeoTC.upstream.AttnLRP.lxt.efficient.models.vit_torch as vit_torch
 except ModuleNotFoundError:
     vit_torch = None  # torchvision not installed; skipping (LLMs do not need vit_torch)
 
@@ -18,7 +18,7 @@ except ModuleNotFoundError:
 # was removed in transformers >=4.55. Re-enable when bert.py is fixed upstream
 # or when transformers is pinned to a compatible version.
 try:
-    import code.GeoTC.upstream.AttnLRP.lxt.efficient.models.bert as bert
+    import GeoTC.upstream.AttnLRP.lxt.efficient.models.bert as bert
     _BERT_OK = True
 except Exception as e:
     warnings.warn(f"lxt.efficient.models.bert disabled: {e}")

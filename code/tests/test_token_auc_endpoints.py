@@ -9,7 +9,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'GeoScale'), str(ROOT/'GeoRound'), str(ROOT)]
-from originals import evaluation_imports, read, write
+from GeoRound.io import read, write
+from GeoToken_Weight.sources.v3.raw.evaluation import TokenSupport, auc, ranking
 from scoring import TOKEN_AUC_SCORING, summarize_sample
 
 
@@ -30,7 +31,7 @@ def point(probabilities, latitude=0):
 
 
 def summarize(x,b,i,d,native=None):
-    _,auc,_ = evaluation_imports()
+    from GeoToken_Weight.sources.v3.raw.evaluation import auc
     curves=[dict(area=0.,I=b,D=x),dict(area=.5,I=i,D=d),dict(area=1.,I=x,D=b)]
     return summarize_sample(curves,native,[x,b,i,d],dict(valid=True,coordinate=[0,0]),
                             'qwen3',[25,50],2,[2,5],auc)

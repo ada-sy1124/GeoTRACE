@@ -3,7 +3,7 @@
 
 def save_dual(directory, branches, result):
     """Record mathematical provenance; the final control is stored by records.py."""
-    from geo_eval import write_json
+    from GeoToken_Weight.sources.v3.raw.geo_eval import write_json
 
     write_json(directory/"mask_parameterization.json", dict(method="iGOS++",
         variables="separate retention_D and retention_I in memory; diagnostic branch arrays not saved",

@@ -6,8 +6,8 @@ import math
 import ast
 
 from transformers import StoppingCriteria
-from code.GeoToken_Weight.sources.raw.cambrian.constants import IMAGE_TOKEN_INDEX
-from code.GeoToken_Weight.sources.raw.cambrian.utils import IS_XLA_AVAILABLE
+from GeoToken_Weight.sources.raw.cambrian.constants import IMAGE_TOKEN_INDEX
+from GeoToken_Weight.sources.raw.cambrian.utils import IS_XLA_AVAILABLE
 
 
 def select_best_resolution(original_size, possible_resolutions):

@@ -1,41 +1,32 @@
-"""Import the independent entry paths in clean processes, without a checkpoint."""
+"""Entry modules coexist without sys.path-dependent aliases or checkpoints."""
 from pathlib import Path
 import subprocess
 import sys
-
 ROOT = Path(__file__).resolve().parents[1]
 
-
-def test_candidate_and_evaluator_imports():
-    script = '''
-import sys
-from pathlib import Path
-r=Path.cwd()
-sys.path[:0]=[str(r/'GeoScale'),str(r/'GeoRound'),str(r)]
-from originals import evaluation_imports
-evaluation_imports()
-import rescore, geography, main, space
-from config import arguments
-from recipes import flags
-from evaluate_run import standalone_values
-from blur_baseline import settings
-saved=dict(model='qwen3',model_path='/model',data_path='/data',image_folder='/images')
-values=standalone_values(saved,'/tmp/eval',10,1,512)
-# Match rescore.initialize(): blur settings are added after standalone_values.
-values.update(settings(saved))
-args=arguments(flags(values))
-assert args.core=='tf' and args.probe_max_new_tokens==512
-assert args.blur_mode=='gaussian' and args.blur_scale==1.0
-'''
+def test_runtime_imports():
+    script = """
+import code
+assert hasattr(code, 'InteractiveConsole')
+from GeoScale import run, rescore
+from GeoToken_Weight.sources.v3 import main as candidate
+from GeoToken_Weight.sources.raw import experiment as raw
+from GeoTC import main as baseline, llava_cam, attnlrp, tam_method
+from GeoToken_Weight.sources.v3.space import Teacher as candidate_teacher
+from GeoTC.space import Teacher as baseline_teacher
+assert candidate_teacher.__module__ == 'GeoToken_Weight.sources.v3.raw.adapters'
+assert baseline_teacher.__module__ == 'GeoTC.raw.adapters'
+from GeoScale import prompt
+from GeoRound.prompt_runtime import configuration
+assert configuration is prompt
+"""
     subprocess.run([sys.executable, '-c', script], cwd=ROOT, check=True)
 
 
-def test_baseline_imports():
-    script = '''
-import sys
-from pathlib import Path
-r=Path.cwd()
-sys.path[:0]=[str(r/'GeoTC'),str(r/'GeoRound'),str(r)]
-import main, tam_method, attnlrp, llava_cam
-'''
-    subprocess.run([sys.executable, '-c', script], cwd=ROOT, check=True)
+def test_entrypoints_without_pythonpath():
+    import os
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    for name in ('run', 'area', 'report'):
+        subprocess.run([sys.executable, str(ROOT/'GeoScale'/f'{name}.py'), '--help'],
+                       cwd='/tmp', env=env, check=True, stdout=subprocess.DEVNULL)

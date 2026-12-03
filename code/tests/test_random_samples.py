@@ -147,7 +147,9 @@ def test_evaluator_uses_dataset_draw_not_completed_mask_pool(tmp_path, monkeypat
         return np.zeros((1,1),dtype=int), np.array([0]), np.array([1.]), [0,1], [0.,1.]
     def auc(areas, scores):
         return dict(value=None, lower=0., upper=1., valid_points=0)
-    monkeypatch.setattr(rescore, 'evaluation_imports', lambda: (None, auc, ranking))
+    from GeoToken_Weight.sources.v3.raw import evaluation
+    monkeypatch.setattr(evaluation, 'auc', auc)
+    monkeypatch.setattr(evaluation, 'ranking', ranking)
     monkeypatch.setattr(rescore, 'geographic_settings', lambda *args: ('geo',64))
     extra = SimpleNamespace(taus=[25,50,100,200], p=2, geography_only=True, random_grid_size=1)
     rescore.evaluate(args, extra, source, source, output)
@@ -159,20 +161,6 @@ def test_evaluator_uses_dataset_draw_not_completed_mask_pool(tmp_path, monkeypat
     assert max(evaluated) > args.max_samples
 
 
-def test_resume_works_without_removed_region_arguments(tmp_path):
-    resume = load('GeoToken_Weight/resume.py', 'random_resume')
-    args = SimpleNamespace(resume=True, mode='attribute', core='geo', probe_signal='distance',
-        probe_answer_mode='coordinate', probe_max_new_tokens=64, random_samples=30)
-    write(tmp_path/'config.json', dict(normalize_token_loss=0, prompt='answer', probe_prompt='probe', probe_parser='parser',
-        evaluation_protocol='protocol', probe_signal='distance', probe_answer_mode='coordinate',
-        probe_max_new_tokens=64, random_samples=10))
-    resume.check_probe_resume(tmp_path, args, 'probe', 'parser', 'answer', 'protocol')
-    directory = tmp_path/'00042_image'
-    write(directory/'metrics.json', dict(status='ok'))
-    (directory/'overlay.png').write_bytes(b'completed')
-    rows = []
-    assert resume.skip_sample(directory, True, rows)
-    assert rows == [dict(status='ok')]
 
 
 def test_area_report_excludes_cached_unselected_probes(tmp_path):

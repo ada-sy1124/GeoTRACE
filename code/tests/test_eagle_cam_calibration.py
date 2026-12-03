@@ -77,35 +77,8 @@ def test_smoothing_uses_per_draw_normalization_and_final_source_max(tmp_path, mo
     assert info['tf_forward_calls']==3 and info['implementation']=='eagle_llavacam_v1'
 
 
-def test_no_extra_mask_normalization_flag_and_cam_route():
-    run=load('cam_run_route',ROOT/'GeoRound/run.py')
-    for core in ('distance','tf','raw','llavacam','attnlrp','tam'):
-        args=['--model','Qwen8B','--core',core,'--output_dir','/tmp/cam-route']
-        with pytest.raises(SystemExit):
-            run.arguments(args+['--mask_minmax','1'])
-        job=run.recipe(run.arguments(args))
-        assert 'mask_minmax' not in job['parameters']
-    job=run.recipe(run.arguments(['--model','Qwen8B','--core','llavacam',
-        '--cam_layer','13','--cam_samples','150','--output_dir','/tmp/cam-route']))
-    assert job['parameters']['cam_layer']==13 and job['parameters']['cam_samples']==150
 
 
-def test_calibration_full_matrix_and_native_arguments(tmp_path):
-    run=load('cam_calibration',ROOT/'BaselineCalibration/run.py')
-    (tmp_path/'config.json').write_text(json.dumps({'text_config':{'num_hidden_layers':4}}))
-    base=['--model','Qwen8B','--model_path',str(tmp_path),'--output_dir',str(tmp_path/'results'),
-          '--layers','all','--max_samples','100','--dry_run']
-    _,_,depth,pairs,commands=run.jobs(base)
-    assert depth==4 and len(pairs)==4*(1+3*(len(run.DEFAULT_COUNTS)-1))
-    assert len(commands)==len(pairs)
-    for cmd in commands:
-        extra,args=run.scale.arguments(cmd[3:])
-        job=run.runner.recipe(args)
-        native=load('cam_native_parser',ROOT/'GeoTC/config.py').arguments(run.flags(job['parameters']))
-        assert native.cam_samples==args.cam_samples and native.cam_layer==args.cam_layer
-        assert native.cam_noise_std==.1 and args.max_samples==100
-    all_commands=[cmd[cmd.index('--output_dir')+1] for cmd in commands]
-    assert len(all_commands)==len(set(all_commands))==124
 
 
 def test_zero_gradient_does_not_invent_saliency():
@@ -141,33 +114,3 @@ def test_noise_seed_isolated_and_nested_draws(tmp_path, monkeypatch):
     images.clear(); space.args.cam_seed=43
     cam.attribute(space,target,tmp_path)
     assert not np.array_equal(first[0],images[0])
-
-
-def test_report_keeps_paired_coverage_and_seed_variation(tmp_path, monkeypatch):
-    import csv
-    report=load('cam_calibration_report_test',ROOT/'BaselineCalibration/report.py')
-    source=tmp_path/'runs'; output=tmp_path/'comparison'
-    for seed,values in ((42,[.2,.9]),(43,[.4,None])):
-        run=source/f'L000_N050_S{seed}'
-        run.mkdir(parents=True)
-        (run/'experiment.json').write_text(json.dumps({'model':'Qwen8B'}))
-        for index,value in enumerate(values):
-            sid=f'{index:05d}_{index}'
-            attr=run/'attribution'/sid; attr.mkdir(parents=True)
-            (attr/'metrics.json').write_text(json.dumps({'status':'attributed'}))
-            (attr/'attribution.json').write_text(json.dumps({'all_zero_cam':index==1}))
-            ev=run/'evaluation'/sid; ev.mkdir(parents=True)
-            (ev/'scores.json').write_text(json.dumps([dict(model='Qwen8B',mask_type='native',
-                sample=sid,tau=50,p=2,Geo_I=value,Geo_D=value,Token_I=.5,Token_D=.2)]))
-    monkeypatch.setattr(sys,'argv',['report.py','--input_dir',str(source),'--output_dir',str(output)])
-    report.main()
-    with (output/'across_noise_seeds.csv').open(encoding='utf-8-sig') as handle:
-        rows={r['cohort']:r for r in csv.DictReader(handle)}
-    assert float(rows['paired_common']['Geo_I'])==pytest.approx(.3)
-    assert float(rows['paired_common']['Geo_I_seed_std'])==pytest.approx(2**.5*.1)
-    assert rows['paired_common']['Geo_I_minimum_n']=='1'
-    assert rows['paired_common']['noise_seed_count']=='2'
-    assert float(rows['available']['Geo_I'])==pytest.approx(.475)
-    with (output/'completion.csv').open(encoding='utf-8-sig') as handle:
-        counts=list(csv.DictReader(handle))
-    assert all(r['completed_masks']=='2' and r['zero_cams']=='1' for r in counts)

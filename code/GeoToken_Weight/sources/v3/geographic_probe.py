@@ -3,13 +3,13 @@ import json
 from pathlib import Path
 import numpy as np
 import torch
-from geo_eval import write_json
-from code.GeoToken_Weight.sources.v3.geography import CoordinateChannel, FORMULAS
-from code.GeoToken_Weight.sources.v3.prompts import GEO_PROMPT, probe_prompt
-from records import timestamp
-from representations import project_mask
-from code.GeoToken_Weight.sources.v3.sam_probes import mask_key
-from code.GeoToken_Weight.sources.v3.targets import Target, token_scores
+from GeoToken_Weight.sources.v3.raw.geo_eval import write_json
+from GeoToken_Weight.sources.v3.geography import CoordinateChannel, FORMULAS
+from GeoToken_Weight.sources.v3.prompts import GEO_PROMPT, probe_prompt
+from GeoToken_Weight.sources.v3.raw.records import timestamp
+from GeoToken_Weight.sources.v3.raw.representations import project_mask
+from GeoToken_Weight.sources.v3.sam_probes import mask_key
+from GeoToken_Weight.sources.v3.targets import Target, token_scores
 
 class ProbeEngine:
 
@@ -57,7 +57,7 @@ class ProbeEngine:
         shape = (self.space.image.height, self.space.image.width)
         original = self.query(np.zeros(shape, dtype=bool))
         blurred = self.query(np.ones(shape, dtype=bool))
-        write_json(self.directory / 'endpoints.json', dict(original=original, blur=blurred, reference_coordinate=self.geographic_reference['coordinate'], prompt=self.prompt, reference_valid=self.geographic_reference['valid'], q=FORMULAS[self.args.probe_signal]))
+        write_json(self.directory / 'endpoints.json', dict(original=original, blur=blurred, reference_coordinate=self.geographic_reference['coordinate'], prompt=self.prompt, reference_valid=self.geographic_reference['valid'], q=FORMULAS['distance']))
         return (original, blurred)
 
     def counters(self):

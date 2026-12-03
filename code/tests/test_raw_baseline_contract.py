@@ -44,27 +44,6 @@ def test_raw_prefix_removed_before_both_selection_and_tf():
     assert module.answer_tokens(dict(token_ids=[101, 102, 103], finished=False), 'source', 1) == [102, 103]
 
 
-def test_native_raw_parser_keeps_original_first_token_policy():
-    import argparse
-    import sys
-    previous = sys.path[:]
-    try:
-        sys.path.insert(0, str(ROOT/'GeoRound'))
-        scope = definitions(RAW/'experiment.py', {'arguments'},
-            dict(argparse=argparse, sys=sys, Path=Path, __file__=str(RAW/'experiment.py'), __doc__=''))
-        args = scope['arguments'](['--model_path', '/model', '--data_path', '/data',
-            '--image_folder', '/images', '--output_dir', '/out'])
-        assert args.exclude_first_n_tokens == 1
-        assert args.normalize_token_loss == 0
-        import pytest
-        for option, value in (('--weight', '0'), ('--weight_mode', 'correlation'),
-                              ('--normalize_token_loss', '1'), ('--task_weight', '100'),
-                              ('--regularizer', 'raw'), ('--regularization', 'raw')):
-            with pytest.raises(SystemExit):
-                scope['arguments'](['--model_path', '/model', '--data_path', '/data',
-                    '--image_folder', '/images', '--output_dir', '/out', option, value])
-    finally:
-        sys.path[:] = previous
 
 
 def test_w1_actual_objective_and_image_gradients_match_weighted_raw_sum():

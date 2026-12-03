@@ -9,7 +9,7 @@ import torchvision.transforms as transforms
 import torch.nn.functional as F
 import math
 from torch.nn import UpsamplingBilinear2d
-from code.GeoTC.raw.utils import pred_probs
+from GeoTC.raw.utils import pred_probs
 
 def cosine_decay(init, iter):
     return init * (1 + math.cos(math.pi * iter)) / 2

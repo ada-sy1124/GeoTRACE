@@ -18,7 +18,7 @@ adapter_tree.body = [node for node in adapter_tree.body
 adapter = ModuleType('hf_adapter')
 adapter.torch = torch
 exec(compile(adapter_tree, str(adapter_path), 'exec'), adapter.__dict__)
-sys.modules['hf_adapter'] = adapter
+sys.modules['GeoToken_Weight.sources.v3.raw.hf_adapter'] = adapter
 RawImage = adapter.RawImage
 from core import Objective
 from tf_core import PlainTF

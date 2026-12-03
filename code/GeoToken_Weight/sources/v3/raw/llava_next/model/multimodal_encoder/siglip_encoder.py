@@ -28,7 +28,7 @@ from transformers.modeling_outputs import BaseModelOutput, BaseModelOutputWithPo
 from transformers.modeling_utils import PreTrainedModel
 from transformers import PretrainedConfig
 from transformers.utils import ModelOutput
-from code.GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print
+from GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print
 
 
 class SigLipImageProcessor:

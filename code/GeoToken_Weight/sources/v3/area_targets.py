@@ -17,14 +17,13 @@ def read_json(path):
 
 
 def run_targets(args, loaded, space, reference, image_path, directory, devices, sample_index):
-    from code.GeoToken_Weight.sources.v3.calibration import run_probes
-    from code.GeoToken_Weight.sources.v3.token_selection import select
+    from GeoToken_Weight.sources.v3.calibration import run_probes
+    from GeoToken_Weight.sources.v3.token_selection import select
     directory = Path(directory)
     rows = []
     for area in args.probe_areas:
         local = copy(args)
-        local.mode, local.core, local.probe_area, local.weight = 'attribute', 'geo', area, 1
-        local.weight_mode = 'correlation'
+        local.mode, local.core, local.probe_area = 'attribute', 'geo', area
         destination = directory / ('area_' + str(area))
         metrics_path = destination / 'area_metrics.json'
         if getattr(args, 'resume', False) and metrics_path.exists():

@@ -1,15 +1,15 @@
 """Streaming interventions and one-time, area-adjusted token calibration."""
 import json
 from pathlib import Path
-import code.GeoToken_Weight.sources.v3.shared as shared
+import GeoToken_Weight.sources.v3.shared as shared
 import numpy as np
 import torch
-from geo_eval import write_json
-from code.GeoToken_Weight.sources.v3.prompts import GEO_PROMPT
-from code.GeoToken_Weight.sources.v3.sam_probes import Proposals
-from code.GeoToken_Weight.sources.v3.token_weights import correlation_statistics, uses_correlation
-from code.GeoToken_Weight.sources.v3.geography import FORMULAS
-from code.GeoToken_Weight.sources.v3.geographic_probe import ProbeEngine
+from GeoToken_Weight.sources.v3.raw.geo_eval import write_json
+from GeoToken_Weight.sources.v3.prompts import GEO_PROMPT
+from GeoToken_Weight.sources.v3.sam_probes import Proposals
+from GeoToken_Weight.sources.v3.token_weights import correlation_statistics, uses_correlation
+from GeoToken_Weight.sources.v3.geography import FORMULAS
+from GeoToken_Weight.sources.v3.geographic_probe import ProbeEngine
 
 def geographic_selection(probabilities, support, areas, threshold=0.0):
     """Residualize both variables against [intercept, actual area], then covary."""
@@ -41,7 +41,7 @@ def run_probes(args, loaded, space, reference, image_path, directory, devices, s
     observations = []
     original, blurred = engine.endpoints()
     for path_id in range(count):
-        states = proposals.schedule(rng, requests, area_mode=area_mode)
+        states = proposals.schedule(rng, requests)
         for state in states:
             result = engine.query(proposals.union(state['sources']), with_tf=with_tf)
             answer = result['answer']
@@ -59,11 +59,11 @@ def run_probes(args, loaded, space, reference, image_path, directory, devices, s
     if len(valid) >= 2:
         probabilities = np.stack([engine.probabilities[r['mask_key']] for r in valid])
         areas, q = ([r['actual_area'] for r in valid], [r['q'] for r in valid])
-        selected, covariance, p_res, q_res = geographic_selection(probabilities, q, areas, args.token_threshold)
+        selected, covariance, p_res, q_res = geographic_selection(probabilities, q, areas, 0.0)
         positions = [p for p, keep in zip(engine.target.positions, selected) if keep]
         tokenizer = space.teacher.processor.tokenizer
         tokens = [dict(position=position, token_id=engine.target.tokens[position], token=tokenizer.decode([engine.target.tokens[position]]), covariance=float(c), selected=bool(keep)) for position, c, keep in zip(engine.target.positions, covariance, selected)]
-        selection = dict(tokens=tokens, token_ids=engine.target.tokens, **engine.target.scope, eligible_positions=engine.target.positions, positions=positions, reference_text=reference['text'], prompt=GEO_PROMPT, probe_prompt=engine.prompt, probe_answer_mode=engine.answer_mode, probe_reference=engine.geographic_reference, formula='S={t: mean(residual(p_t)*residual(q)) > token_threshold}', residualizer='ordinary least-squares on intercept and actual source area', frozen_during_optimization=True, q=FORMULAS['distance'], target=engine.geographic_reference['coordinate'], token_threshold=args.token_threshold, reduction='unweighted selected-token log probability sum; full TF prefix')
+        selection = dict(tokens=tokens, token_ids=engine.target.tokens, **engine.target.scope, eligible_positions=engine.target.positions, positions=positions, reference_text=reference['text'], prompt=GEO_PROMPT, probe_prompt=engine.prompt, probe_answer_mode=engine.answer_mode, probe_reference=engine.geographic_reference, formula='S={t: mean(residual(p_t)*residual(q)) > token_threshold}', residualizer='ordinary least-squares on intercept and actual source area', frozen_during_optimization=True, q=FORMULAS['distance'], target=engine.geographic_reference['coordinate'], token_threshold=0.0, reduction='unweighted selected-token log probability sum; full TF prefix')
         if uses_correlation(args):
             correlations, p_std, q_std = correlation_statistics(covariance, p_res, q_res)
             for token, correlation, std in zip(tokens, correlations, p_std):
@@ -73,7 +73,7 @@ def run_probes(args, loaded, space, reference, image_path, directory, devices, s
         summary.update(status='selected' if positions else 'empty_token_selection', eligible_tokens=len(selected), selected_tokens=len(positions), selected_fraction=float(selected.mean()) if selected.size else 0.0, q_std=float(np.std(q)), residual_q_std=float(q_res.std()), actual_area_mean=float(np.mean(areas)), actual_area_std=float(np.std(areas)), requested_area=args.probe_area, max_area_error=float(np.max(np.abs(np.asarray(areas) - args.probe_area))), residual_degrees_of_freedom=len(valid) - int(np.linalg.matrix_rank(np.stack([np.ones(len(areas)), areas], axis=1))))
     else:
         summary['status'] = 'insufficient_valid_probes' if engine.geographic_reference['valid'] else 'invalid_probe_reference'
-        selection = dict(tokens=[], token_ids=engine.target.tokens, **engine.target.scope, eligible_positions=engine.target.positions, positions=[], reference_text=reference['text'], prompt=GEO_PROMPT, probe_prompt=engine.prompt, probe_answer_mode=engine.answer_mode, probe_reference=engine.geographic_reference, status=summary['status'], token_threshold=args.token_threshold)
+        selection = dict(tokens=[], token_ids=engine.target.tokens, **engine.target.scope, eligible_positions=engine.target.positions, positions=[], reference_text=reference['text'], prompt=GEO_PROMPT, probe_prompt=engine.prompt, probe_answer_mode=engine.answer_mode, probe_reference=engine.geographic_reference, status=summary['status'], token_threshold=0.0)
         write_json(directory / 'token_selection.json', selection)
     write_json(directory / 'summary.json', summary)
     return (selection, summary)

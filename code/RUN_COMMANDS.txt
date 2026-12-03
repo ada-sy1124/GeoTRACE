@@ -1,7 +1,7 @@
 
 # 第一段：公共参数
 
-cd "/Applications/Documents/LVLM/code/GeoScale"
+cd "/Applications/Documents/GeoTRACE-1/code/GeoScale"
 unset MODEL_PATH
 export HF_ENDPOINT=https://hf-mirror.com
 OUT="$PWD/outputs_formal_w1"
@@ -11,7 +11,6 @@ COMMON=(
   --image_key image_path
   --image_folder /root/autodl-tmp/GSV/geolocation-inference-dataset/imgs_final_v1
   --sam_masks_dir /root/autodl-tmp/GSV/geolocation-inference-dataset/imgs_final_v1_sam2
-  --mask_type grid
   --start_sample 0 
   --max_samples 30
   --seed 42 --eval_grid_size 32 --eval_steps 10
@@ -20,17 +19,12 @@ COMMON=(
   --resume
 )
 OPT=(
-  --method iGOS++
   --size 32 --iterations 5 --ig_iter 10
   --momentum 5 --gamma 0.2
-  --probe_mask_type sam --probe_count 32
-  --probe_area_mode target --probe_sides deletion --geo_length_km 50
+  --probe_count 32
+  --geo_length_km 50
   --record_updates
 )
-
-
-
-
 
 
 # Qwen3-VL-8B
@@ -45,7 +39,6 @@ AREA=0.20
 CAM_LAYER=32
 
 
-
 # Qwen3-VL-32B
 conda activate /root/autodl-tmp/conda_envs/IGOS
 MODEL=Qwen32B
@@ -56,7 +49,6 @@ BACKBONE=(
 MODEL_OPT=(--lr 0.06 --L1 80 --L2 0.01 --L3 4000)
 AREA=0.20
 CAM_LAYER=18
-
 
 
 # LLaVA-OneVision-7B
@@ -71,7 +63,6 @@ AREA=0.40
 CAM_LAYER=0
 
 
-
 # InternVL3.5-8B
 conda activate /root/autodl-tmp/conda_envs/GEOSCALE_IVL
 MODEL=InternVL35_8B
@@ -84,7 +75,6 @@ AREA=0.20
 CAM_LAYER=30
 
 
-
 # Mistral-Small-3.2-24B
 conda activate /root/autodl-tmp/conda_envs/GEOSCALE_NEW
 MODEL=Mistral32_24B
@@ -95,12 +85,6 @@ BACKBONE=(
 MODEL_OPT=(--lr 0.06 --L1 80 --L2 0.01 --L3 4000)
 AREA=0.25
 CAM_LAYER=22
-
-
-
-
-
-
 
 
 # selection_from只指定共同评价目标，不改变各baseline自身的归因token。

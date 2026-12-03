@@ -1,21 +1,5 @@
-"""Resolve prompt roles and saved geographic references; no model or metric changes."""
-from pathlib import Path
-import sys
-
-sys.path.append(str(Path(__file__).resolve().parents[1]))
-from runpy import run_path
-from types import ModuleType
-
-# Resolve this workspace explicitly; another GeoScale on PYTHONPATH must not win.
-_prompt_path = Path(__file__).resolve().parents[1]/"GeoScale/prompt.py"
-_prompt_key = "_geoscale_prompt:"+str(_prompt_path)
-# This helper is imported under both prompt_runtime and GeoRound.prompt_runtime.
-# Share one configuration per actual file, not per import spelling.
-configuration = sys.modules.get(_prompt_key)
-if configuration is None:
-    configuration = ModuleType(_prompt_key)
-    configuration.__dict__.update(run_path(str(_prompt_path)))
-    sys.modules[_prompt_key] = configuration
+"""Prompt roles and geographic generation settings."""
+from GeoScale import prompt as configuration
 
 
 def reference_token_limit(args):
@@ -48,8 +32,8 @@ def matching_reference(reference, candidates, prompt, parser=None):
     """Same-prompt evaluation uses the actual original answer, even when invalid."""
     if reference.get("prompt") == prompt:
         if parser is None:
-            from code.GeoToken_Weight.sources.v3.coordinate_protocol import parse_coordinate_answer
-            from code.GeoRound.geo_scoring import TERMINATORS
+            from GeoToken_Weight.sources.v3.coordinate_protocol import parse_coordinate_answer
+            from GeoRound.geo_scoring import TERMINATORS
             # Offline reuse has no tokenizer to decode the final token. Gemma's
             # saved text retains <end_of_turn>, unlike most other adapters.
             marker = next((m for m in TERMINATORS if reference["text"].rstrip().endswith(m)), None)
@@ -59,7 +43,7 @@ def matching_reference(reference, candidates, prompt, parser=None):
         return dict(parsed, prompt=prompt, reference_source="original_answer")
     for candidate in candidates:
         if candidate is not None and candidate.get("prompt") == prompt:
-            from code.GeoRound.coordinate_output import parse_coordinate_answer
+            from GeoRound.coordinate_output import parse_coordinate_answer
             return parse_coordinate_answer(candidate)
     return None
 

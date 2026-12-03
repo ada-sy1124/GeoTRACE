@@ -3,9 +3,9 @@ from torch.nn import Dropout, LayerNorm
 from transformers.models.gpt2 import modeling_gpt2
 from transformers.models.gpt2.modeling_gpt2 import GPT2MLP
 
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.patches import layer_norm_forward, dropout_forward
-from code.GeoTC.upstream.AttnLRP.lxt.efficient.rules import identity_rule_implicit
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import patch_method, patch_attention, patch_cp_attention
+from GeoTC.upstream.AttnLRP.lxt.efficient.patches import layer_norm_forward, dropout_forward
+from GeoTC.upstream.AttnLRP.lxt.efficient.rules import identity_rule_implicit
 
 
 def mlp_forward(self, hidden_states):
