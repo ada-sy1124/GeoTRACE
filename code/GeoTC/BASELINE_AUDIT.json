@@ -1,0 +1,105 @@
+{
+  "date": "2026-11-16",
+  "scope": "FinalRun_1 official baseline source, runtime options, numerical rules and production commands",
+  "verdict": "Definite RAW prefix regression fixed. Adapted baselines, not all original experimental settings. Real GPU checkpoints not tested.",
+  "fixes": {
+    "raw_prefix": "RAW alone defaults to removing first generated answer ID before both visual selection and optimization TF; full saved reference unchanged; native RAW entry also defaults to 1",
+    "commands": "Removed stale baseline_target; InternVL fixed 4 tiles no longer overridden by later 12; RAW L2=0.1 made explicit, preserving former effective value"
+  },
+  "unchanged_candidate_policy": "Distance/TF retain answer beginning, task_weight=100 and weighted/ordinary mean; no change to original masks or saved results",
+  "upstream_hash_manifest": {
+    "count": 93,
+    "matching": 93,
+    "mismatches": []
+  },
+  "official_live_source_checks": "analysis_reports/baseline_audit_20261116/official_download_checks.json",
+  "raw_geoScale_default": {
+    "method": "iGOS+",
+    "size": 32,
+    "iterations": 5,
+    "ig_iter": 10,
+    "lr": 10,
+    "L1": 1,
+    "L2": 0.1,
+    "L3": 10,
+    "momentum": 5,
+    "gamma": 1,
+    "exclude_first_n_tokens": 1,
+    "mask_minmax": 0
+  },
+  "raw_command_example": "Task-adapted IGOS++, grid64, 10updates, model-specific lr/L1/L3, L2=.1; not the README example; set L2=.01 explicitly only if intending candidate-matched regularization",
+  "known_task_adaptations": {
+    "raw": [
+      "native model inputs and crops; FP32 probabilities on non-OV adapters",
+      "native EOS handling: preserve normal terminal token on length truncation rather than unconditional original last-ID removal",
+      "original fixed exclusion IDs retained plus model special-token filtering",
+      "one mask pair per source image for multi-crop iGOS++",
+      "greedy answer remains; shared prompt and reference length512 instead of original default1024"
+    ],
+    "attnlrp": [
+      "full answer logit sum",
+      "decoder visual-input boundary and Qwen DeepStack paths",
+      "positive relevance/max normalization and spatial projection",
+      "FP16 identity-rule ratio evaluated in FP32, same epsilon and native forward"
+    ],
+    "tam": [
+      "native sequence and visual layout",
+      "all non-special answer positions equal mean; preserve full ECI history and official round-zero output",
+      "aggregate final min-max is always present, as previously selected"
+    ],
+    "llavacam": [
+      "paper-style float scalar-map smoothing: 50 draws, std0.1",
+      "decoder layer0 fixed by project, not a universal author recommendation",
+      "demo actually uses unsmoothed generate_cam and threshold0.5; project does not apply its display threshold",
+      "correct causal logits and native visual layout, multi-view projection"
+    ],
+    "evaluation": [
+      "shared GeoScale prompt/evaluation/blur; not original authors task-specific evaluation",
+      "selection_from only controls common token evaluation, never baseline attribution",
+      "optional extra mask_minmax postprocessing changes native I/D, not optimizer"
+    ]
+  },
+  "tests": {
+    "passed": 82,
+    "skipped": 1,
+    "subtests_passed": 12,
+    "warnings": 8,
+    "skip_reason": "Official Mistral tekken.json unavailable",
+    "warnings_reason": "Unchanged official TAM constant-map division in tiny-model fixtures",
+    "environment": "CPU, Python3.13.5, torch2.15.0, transformers5.13.0",
+    "command": "PYTHONPATH=/tmp/geotoken_finalrun_compat:/tmp/geotoken_finalrun_deps MPLCONFIGDIR=/tmp/geotoken_finalrun_mpl PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests",
+    "new_checks": [
+      "RAW native prefix and full-reference offset",
+      "RAW LLR threshold, ID exclusions and one-token rule",
+      "RAW image/mask integrated gradients vs official function, both I/D with/without noise",
+      "full IGOS+ and IGOS++ NAG updates vs original body",
+      "LXT official attention-interface vs projection-hook backward for Qwen2/Qwen3/Gemma3/Mistral, eager and SDPA; restoration"
+    ]
+  },
+  "formal_gpu_checkpoints_tested": false,
+  "changed_files": [
+    "GeoRound/run.py",
+    "GeoRound/token_prefix.py",
+    "GeoToken_Weight/sources/raw/experiment.py",
+    "GeoTC/SOURCES.json",
+    "RUN_COMMANDS.txt",
+    "README.txt",
+    "tests/test_routes.py",
+    "tests/test_raw_baseline_contract.py",
+    "tests/test_attnlrp_official_rules.py"
+  ],
+  "current_file_sha256": {
+    "GeoRound/run.py": "bcc2780d6325f5ebe3191f4e43eda70657ff87b00db036afecbc409a630a420a",
+    "GeoRound/token_prefix.py": "1976c16a2e105971d889e814ccd7fdc8b0019ca5cddbbbcb9b440f57b7875e20",
+    "GeoToken_Weight/sources/raw/experiment.py": "57313a88b04fcb4587dc0fdd06ad5182744ae08a2089642da074c1f8a1f99f32",
+    "GeoTC/SOURCES.json": "c2ab8a25e83e48dd6c3645821a9618ac4989e40b0cf76781995cab08ccc48c51",
+    "RUN_COMMANDS.txt": "cc82b15b831dee47cb09fb6f2521bd8fd9e027bed673056f0645af6558a2ae07",
+    "README.txt": "d6abe5d17f4f534f2b7fd73fdfbe7b024ffa2010be3c9910cab2918c089d7b4d",
+    "tests/test_routes.py": "f22b4a3e5252449bcbb58f4f5e86809d388b5928e5dd615590be22515e6d6f87",
+    "tests/test_raw_baseline_contract.py": "b5342e61b190c03354e67f48cceca444958e68abe040ff444e8e5a726ad87d1b",
+    "tests/test_attnlrp_official_rules.py": "d287a51fa52a0cce132e2f4621d95eff935ac09fd2d5b32ec81bc321efb401af"
+  },
+  "historical_results": "No output changed. --resume skips old overlays; old RAW prefix0 masks remain old and need a new output directory to rerun.",
+  "historical_audit": true,
+  "superseded_by": "../validation_baseline_calibration.json (2026-11-17)"
+}

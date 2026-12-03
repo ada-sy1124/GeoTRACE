@@ -1,0 +1,69 @@
+{
+  "AttnLRP": {
+    "repository": "https://github.com/rachtibat/LRP-eXplains-Transformers.git",
+    "commit": "f04344177551bfcc3665e88afe96501f43fe560b",
+    "paper": "https://proceedings.mlr.press/v235/achtibat24a.html",
+    "upstream_modified": false,
+    "execution": "Official lxt.efficient rules and RMSNorm/gated-MLP functions, loaded from pinned source without unrelated package imports",
+    "adaptations": [
+      "Sum original non-special answer logits at causal positions",
+      "Read relevance at projected visual decoder inputs, not raw pixels",
+      "Q/4 K/4 V/2 gradient factors on projections, equivalent to official attention-interface factors",
+      "FP16 identity-rule ratio evaluated through the official function in FP32, preserving native FP16 activation forward and official 1e-10 epsilon; other dtypes unchanged; official (input * gradient).float().sum(-1) readout",
+      "Scoped instance patches; no generation/evaluation uses LRP",
+      "Include every Qwen3 DeepStack visual injection",
+      "OneVision native anyres geometry; equal global/local map mean",
+      "Positive signed relevance with maximum normalization for I/D; formal outputs retain numerical summaries, not full signed arrays",
+      "Optional post-hoc grid/SAM projection; no mask optimization or regularizer",
+      "InternVL3.5: same official Qwen3 decoder rules at projected image-token inputs; row-major local tiles stitched before equal global/local fusion"
+    ]
+  },
+  "TAM": {
+    "repository": "https://github.com/xmed-lab/TAM.git",
+    "commit": "7c7df1d3df418bb9467ca68ff2f00ff1f26a6f4c",
+    "paper": "https://arxiv.org/abs/2506.23270",
+    "execution": "Verbatim official TAM, ECI, least squares, rank Gaussian and normalization functions; task/model adapters outside upstream",
+    "adaptations": [
+      "Keep native prompt IDs and official TAM return at every round, including its round-zero calibration map",
+      "Native token geometry and original tokenization boundaries",
+      "Task adapter adds equal pixelwise mean over all non-special answer positions; no workshop dependency",
+      "OV global/local branches fused by equal mean",
+      "Retain native Gemma output-logit softcapping in indexed head projection",
+      "Mistral-Small-3.2: native Tekken prompt, shared Pixtral merged-patch geometry excluding row/end markers; preserve the real final [/INST] ID read by official round zero",
+      "InternVL3.5: projected image-token sequence, native user-end marker, tile-grid maps stitched before equal local/global-thumbnail fusion",
+      "Existing answer-level task adaptation: mean official per-token maps, then min-max after native/grid/SAM projection; independent of the removed generic mask switch; constant aggregate -> zero"
+    ]
+  },
+  "LLaVA-CAM": {
+    "repository": "https://github.com/zhangbaijin/From-Redundancy-to-Relevance.git",
+    "commit": "b8cd5e7c127d3de4fd071853a08f75d3fde66d00",
+    "paper": "https://aclanthology.org/2025.naacl-long.115/",
+    "execution": "EAGLE per-draw positive CAM / maximum, source projection, float32 mean, final maximum; no threshold or color-map averaging",
+    "adaptations": [
+      "Native causal fixed-answer logits, complete visual-token layout and crop mapping",
+      "EAGLE CAM/noise arithmetic extracted from unchanged vendored source",
+      "EAGLE original-RGB Gaussian std0.1, clipping and uint8 conversion before native preprocessing",
+      "Explicit zero-based decoder layer and noisy draw count; defaults 0 and 50 pending calibration",
+      "cam_samples=0 computes one clean CAM as calibration control",
+      "Optional cam_seed changes noise only; data/reference/evaluation seed unchanged",
+      "Zero CAM remains zero instead of dividing by zero",
+      "No unused initial clean forward when smoothing; EAGLE uses it only to allocate zeros",
+      "PIL input dispatch uses our RGB image; no PIL.clone() call",
+      "Native tile stitching and global/local mean instead of EAGLE fixed last-256 visual-token slice"
+    ],
+    "adapter_repository": "https://github.com/RuoyuChen10/EAGLE",
+    "adapter_commit": "3cf4f656e09a0ee41f71dcf18aa6bcac47217f64",
+    "adapter_source": "upstream/EAGLE/llavacam.py"
+  },
+  "infrastructure": {
+    "models": [
+      "Qwen3-VL-8B/32B",
+      "Gemma3-12B/27B",
+      "LLaVA-OneVision-7B",
+      "Mistral-Small-3.2-24B",
+      "InternVL3.5-8B"
+    ],
+    "evaluation": "GeoScale/prompt.py; common four-tau distance AUC, selected/full token support, native-mask I/D. Shared target explicitly supplied by selection_from.",
+    "mask_postprocessing": "No optional generic final mask normalization. Preserve method-specific processing, including the existing TAM answer-level mean/min-max task adaptation (not an upstream sentence-level algorithm)."
+  }
+}

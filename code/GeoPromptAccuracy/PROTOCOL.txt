@@ -1,0 +1,67 @@
+GeoPromptAccuracy：坐标在首行 vs 坐标在末行的真实定位准确率
+
+本项目在原图或整图blur上生成完整回答，不做归因、TF 或 token 筛选。
+两种 prompt 和共同生成预算只在本目录 prompt.py 中设置。
+模型调用复用 ../GeoToken_Weight/sources/v3/raw/adapters.py 和 ../GeoRound/backbones.py。
+支持与 GeoScale 相同的模型代号、模型路径、精度、图像分块参数。
+这些模型的环境仍分别使用现有 IGOS、RAW_OV、GEOSCALE_NEW 等环境。
+
+输入：
+  data_path：JSONL / JSON 列表 / CSV，默认 image_path 字段，按文件原顺序运行。
+  ground_truth_path：真实坐标表，默认 filename、lat、lng 字段。
+  图片按文件名匹配，不按真实坐标表的行序匹配。
+  不提供 ground_truth_path 时，从 data_path 每条记录的 lat、lng 读取真实坐标。
+  图片坐标输入输出统一为 latitude, longitude；不将经纬度反转。
+
+运行范围：
+  start_sample：从0开始的原始数据索引。
+  max_samples：从起始位置起的数量，0表示运行至数据末尾。
+  prompt_order：both（默认）、first、last。
+  image_condition：original（默认）或blur。blur使用GeoScale相同的blur_baseline.make和RAW的get_kernel_size，
+    并通过从原图创建的同一个模型adapter.preprocess处理，保持图像尺寸/分块方式一致。
+  blur_mode/blur_scale：与GeoScale同义；本轮使用gaussian、1，不重新尝试scale4。
+  原图与blur运行使用不同输出目录，例如outputs/MODEL和outputs_blur/MODEL。
+  不启用生成早停：本轮保存完整回答，用于观察坐标与解释的真实分界。
+  resume：按每个样本、每种 prompt 续算。失败解析也是已完成的生成，不重新抽答案。
+  修改 prompt、模型设置、token预算等后会重算对应回答，不报协议冲突。
+  不同范围可以写同一模型输出目录；区间不重叠时不会互相覆盖回答。
+  区间汇总各自保存在 summary/起始_终止_模式/，最后用 report.py 汇总所有区间。
+
+解析：
+  取要求的开头/结尾坐标块，支持裸坐标、简单括号、Markdown包裹、经纬度标签、双行经纬度、方向符号。
+  明确标记为Estimated location等的坐标后有Note时仍提取，但记录位置格式不合规。
+  不会把解释中的较早坐标代替末行 None。保留原始回答和生成token。
+  去掉已知结束标记仅用于解析，不修改原文。Gemma的 <end_of_turn> 已处理。
+  如果解释被token上限截断，但首行坐标已经完整输出，仍计算坐标准确率。
+  截断时最后未换行的一行不作为完整坐标，避免把半个数字当作有效预测。
+  输出不足四位小数仍按实际数值计算，另报四位小数合规率，不人工补改答案。
+
+距离和准确率：
+  与PIGEON官方代码一致，Haversine，地球半径6378.137 km；不是旧归因评价的WGS84测地线。
+  Acc@r = count(有效预测 且 距离<r) / 全部已运行样本，报告百分数。
+  r = 1、25、200、750、2500 km，各项独立汇报，不把五项平均。
+  无坐标/越界：距离null、所有阈值均未命中；分母中保留，并报告解析覆盖率。
+  纽约、洛杉矶、(0,0) 均按真实距离计算；这里不采用归因评价中的默认坐标特殊政策。
+  平均/中位距离仅在有效预测中计算，列名明确标记 valid，必须结合覆盖率看。
+  paired_summary.csv 使用同一模型两种prompt共同已运行的样本，包括输出失败样本。
+
+官方依据：
+https://github.com/LukasHaas/PIGEON/blob/main/evaluation/metrics.py
+https://github.com/LukasHaas/PIGEON/blob/main/preprocessing/geo_utils.py
+https://openaccess.thecvf.com/content/CVPR2024/html/Haas_PIGEON_Predicting_Image_Geolocations_CVPR_2024_paper.html
+
+输出：
+  samples/00000_图片名/first.json 和 last.json：原文、token IDs、prompt、设置、预测/真实坐标、距离、各尺度命中、耗时。
+  summary/区间/summary.csv：该范围内各prompt的汇总。
+  report.py的输出目录：summary.csv、paired_summary.csv、samples.csv、paired_samples.json。
+  report.py每次从原始回答重新解析，不调用模型、不覆盖原始样本；解析变化记录在parse_changes.csv。
+  summary.csv 同时包含所有传入模型的两种prompt，便于直接对照。
+  report.py --prompt_order first 可只汇总first回答。image_condition区分原图和blur，不混合求平均。
+  format_summary.csv：首部一行/两行坐标、换行/EOS边界、无边界、越界、None和截断数量。
+  output_boundaries.csv：每个回答的首行、完整坐标块、块结束字符位置、随后解释的开头；不是实时停止记录。
+  coordinate_frequencies.csv：每组输出的精确坐标频数及示例，不自动把高频坐标标成“看不懂”。
+  blur输入只用于计算，不另存input_blur.png；first.json保存完整原文、token IDs和output_format诊断。
+  blur后的定位错误不自动等于模型完全看不懂；原有默认坐标评分规则在此不使用。
+
+同步：新增本目录 GeoPromptAccuracy；仍依赖同级 GeoRound、GeoToken_Weight、GeoScale。
+本项目没有改动这些已有项目的算法或prompt。

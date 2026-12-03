@@ -1,0 +1,10 @@
+# Reuse the working IGOS (Qwen/Gemma) or RAW_OV (native OneVision) environment.
+# Do not upgrade torch/transformers just for this experiment.
+numpy
+Pillow
+opencv-python
+geographiclib
+matplotlib
+accelerate
+safetensors
+sentencepiece

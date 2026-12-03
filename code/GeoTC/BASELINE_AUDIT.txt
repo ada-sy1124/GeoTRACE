@@ -1,0 +1,101 @@
+FinalRun_1 baseline 源码与运行流程复核（2026-11-16）
+
+历史审查记录，不是当前运行设置。2026-11-17已发生以下变更：
+- 删除通用的结果mask min-max开关。TAM整句聚合后min-max独立于该开关，误删后已恢复。
+- LLaVA-CAM改为EAGLE源码的原始RGB加噪、逐次最大值归一化后平均及最终最大值归一化。
+- 全层/加噪次数校准见BaselineCalibration；当前验证见../validation_baseline_calibration.json。
+以下保留当时的审查内容，第4节TAM任务适配保持；第5节CAM和第6节通用开关说明已过时。
+
+结论
+已修复 RAW 首 token 默认值被正式版启动器错误改为 0 的问题。
+当前可称为“官方核心 + 公开说明的模型/整句任务适配”，不能称为“所有论文实验设置完全原样”。
+本次未加载真实 GPU checkpoint，不能据此承诺正式实验零故障或所有模型归因质量合格。
+
+1. 确认并修复的问题
+GeoRound/run.py 原来给全部 baseline 传 exclude_first_n_tokens=0。
+官方 RAW utils.generate 使用 output_ids[:,1:-1]，在视觉筛选之前即切去首 ID。
+现在 GeoScale 的 RAW 固定传 1，RAW 原生入口默认也为 1；distance/TF/CAM/LRP/TAM 保持 0。
+RAW 的筛选与优化 TF 使用同一条截短序列。完整 reference 不改写；评价通过 offset 映射回原序列。
+官方代码末尾无条件切一位；适配器仅在结束 EOS 时切末位，达到长度上限时保留正常末 token。
+此 EOS 区别保持现有模型适配，未暗中改为删除普通文字。
+
+运行说明：去掉已经删除的 --baseline_target native；移除 InternVL 后面的 max_image_tiles=12，
+避免覆盖用户指定的固定4分片。RAW L2 原命令实际默认0.1，现明确写出0.1，没有偷偷改成0.01。
+若要与distance正则完全同值，须明确将 RAW_OPT 的 L2 改为0.01。
+
+2. RAW 保留的核心
+methods.py、methods_helper.py 与 ByteDance 官方下载逐字一致。
+utils.py 的差异只有 save_heatmaps 对RGB范围的裁剪；find_keywords、kernel规则、特殊ID表一致。
+多token LLR=log P(original)-log P(blur)>1；单token保留 P(blur)<=0.5P(original)。
+任务目标为选中token的log概率求和，不使用corr，不除token数，也不乘我们的100系数。
+L1面积、双边TV、按gamma衰减的平方L2、NAG、积分路径及0.2噪声、全1初始化和最后步输出保留。
+除了设备转换和只读记录钩子，多裁剪iGOS++的初始化适配为每张原图一对mask，不把裁剪当多张样本。
+非OV概率转FP32以适配原生模型；OV保留原有float16概率计算。真实模型仍可能存在数值不稳定。
+
+官方 README 示例（GeoScale不传优化覆盖参数时）：
+iGOS+; size32; iterations5; ig_iter10; lr10; L1=1; L2=.1; L3=10; momentum5; gamma1。
+原 args.py 裸默认与 README 示例并不全一样，不能把两者混为一套“论文参数”。
+当前 RUN_COMMANDS.txt：iGOS++/64/10步及各模型调参值，是任务适配配置。
+官方固定19个 token ID 排除表照保留，并额外排除各 tokenizer 的 special IDs。
+这些固定ID来自旧词表；同ID在新模型中不一定是同一个词。源码一致不等于跨词表语义一致。
+当前没有擅自更换这张表，也不能声称已经验证其跨模型语义等价。
+
+3. AttnLRP
+固定引用 LXT efficient 版本，官方rules/patches与下载源码一致。
+RMSNorm stop-gradient、门控MLP、Q/4 K/4 V/2均保留。
+当前Q/K/V因子放在投影输出，而官方放在attention接口；8组原生小型解码器对照通过：
+Qwen2、Qwen3、Gemma3、Mistral × eager/SDPA，前向一致、LRP梯度一致，退出后普通梯度恢复。
+整句非特殊token logits求和属于任务聚合。归因边界是语言解码器的视觉输入token，
+不是继续穿过视觉编码器到像素。Qwen DeepStack视觉注入均计入。
+转遮挡mask使用正相关部分/最大值及空间投影，不是原论文的带符号文字可视化。
+OV的FP16 identity-rule比值在FP32算，保留原epsilon及FP16激活前向；这属于数值适配。
+未把LRP替换成普通梯度，未引入我们的地理筛选或corr，未删除回答首token。
+
+4. TAM
+上游 tam.py 与官方固定版本逐字一致；ECI、最小二乘、rank Gaussian及内部归一化保留。
+模型适配处理原生token边界、视觉patch布局、Gemma softcap和多视图融合。
+官方逐round输出等权平均为整句图，然后对最终mask min-max，是此前用户确定的任务适配。
+mask_minmax=0只关闭额外的统一后处理，不关闭TAM已内置的聚合后min-max。
+保留官方round0返回的prompt校准图行为；没有自行重写为另一个首token算法。
+没有TAMArt依赖。
+
+5. LLaVA-CAM
+官方CAM数值部分直接提取执行：正梯度、空间平均权重、加权特征和正CAM。
+完整非特殊回答logits求和，正确对齐因果位置，按原生视觉token布局投影。
+项目默认第0层，50次Gaussian噪声，std=.1，浮点CAM平均后最大值归一化。
+论文公式4/5明确描述多次加噪后平均；N=50、std=.1来自官方SmoothGradCAM类默认。
+但官方demo主流程实际调用generate_cam一次，并加0.5阈值后转JET展示；
+我们没有照搬这条展示路径。固定第0层不是作者给所有模型的统一最优层。
+这是论文式平滑CAM的任务适配，不能写成官方demo设置完全相同。
+本次没有未经实验擅自更改这些既定设置。
+
+6. Blur、min-max和评价
+RAW归因的Gaussian保持官方get_kernel_size：按图像宽度<500/500+/800+/2000+，
+kernel分别101/201/301/501，sigma=kernel-1，scale1。
+CAM/LRP/TAM本身不靠blur优化归因，不应给它们臆造各自的blur训练参数。
+统一的插入删除评价才共享我们的blur和GeoScale指标，这属于本任务评价协议。
+mask_minmax=1是算法完成后的统一额外后处理，影响原生I/D；0保留每个算法已存在的处理。
+selection_from只给共同Token评价目标，绝不替换baseline的归因目标。
+四个baseline没有+A或corr注入。
+
+7. 验证范围与未覆盖部分
+93项现存 upstream 哈希清单全部一致；另从官方重新下载核对关键文件，见official_download_checks.json。
+完整CPU测试82通过、12个子测试通过、1跳过。跳过项为缺少官方Mistral tekken.json的tokenizer测试。
+8个警告来自官方TAM在常量小模型激活上的除零，未为了通过测试更改官方算法。
+RAW新增测试比较筛选规则、原图/blur两方向有无噪声的IG梯度，及完整IGOS+/++多步更新。
+其它测试覆盖路由、所有模型参数解析、TAM模型布局/softcap、裁剪、minmax、保存与导入。
+没有真实七个checkpoint的GPU数值、内存或空间质量测试；不能把CPU通过等同于全部实机验证。
+
+8. 同步及历史结果
+实际代码修复：GeoRound/run.py、GeoRound/token_prefix.py、GeoToken_Weight/sources/raw/experiment.py。
+同时同步 RUN_COMMANDS.txt、README.txt；详细记录见GeoTC/BASELINE_AUDIT.json及本目录。
+已有RAW结果不会被修改；--resume仍跳过已有overlay。要验证恢复首token剔除的RAW，请使用新输出目录。
+其它方法的计算、prompt、评价及历史结果未修改。
+
+官方依据
+RAW：https://github.com/bytedance/LVLM_Interpretation
+RAW论文：https://arxiv.org/html/2503.13891v1
+AttnLRP：https://github.com/rachtibat/LRP-eXplains-Transformers/tree/f04344177551bfcc3665e88afe96501f43fe560b
+TAM：https://github.com/xmed-lab/TAM/tree/7c7df1d3df418bb9467ca68ff2f00ff1f26a6f4c
+LLaVA-CAM：https://github.com/zhangbaijin/From-Redundancy-to-Relevance/tree/b8cd5e7c127d3de4fd071853a08f75d3fde66d00
+LLaVA-CAM论文：https://aclanthology.org/2025.naacl-long.115.pdf

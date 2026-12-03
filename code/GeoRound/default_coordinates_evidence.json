@@ -1,0 +1,343 @@
+{
+  "scoring": "none_and_model_default_zero_v3_first_blur",
+  "source": "first prompt, full-image Gaussian blur scale=1, 30 images per backbone",
+  "rule": "Explicit repeated exact four-decimal outputs (at least two images in this diagnostic); singletons are listed but not added. This is an experimental scoring convention, not proof that a model failed to see.",
+  "legacy": "Retain Muse zero pair and existing Qwen/Gemma coordinates; no city-radius matching.",
+  "scope": "Existing post-hoc scoring only; retain original coordinates/distances and the distance token selector formula.",
+  "records": [
+    {
+      "model": "Qwen8B",
+      "family": "qwen3",
+      "samples": 30,
+      "source": "GeoPromptAccuracy/outputs_blur/Qwen8B/samples/*/first.json",
+      "prompt_sha256": [
+        "89e9a2aad4c6eb9148f85d6792f37293dd0ad522a9b8e45c1d47f65f7155a38d"
+      ],
+      "coordinates": [
+        {
+          "coordinate": [
+            40.7128,
+            -74.006
+          ],
+          "count": 30,
+          "included": true,
+          "samples": [
+            "00000_858",
+            "00001_1284",
+            "00002_631",
+            "00003_368",
+            "00004_1094",
+            "00005_652",
+            "00006_862",
+            "00007_509",
+            "00008_1480",
+            "00009_22",
+            "00010_744",
+            "00011_423",
+            "00012_713",
+            "00013_1437",
+            "00014_1493",
+            "00015_1099",
+            "00016_1295",
+            "00017_1492",
+            "00018_573",
+            "00019_1013",
+            "00020_375",
+            "00021_172",
+            "00022_600",
+            "00023_1251",
+            "00024_74",
+            "00025_30",
+            "00026_1511",
+            "00027_760",
+            "00028_1432",
+            "00029_263"
+          ]
+        }
+      ]
+    },
+    {
+      "model": "Gemma12B",
+      "family": "gemma3",
+      "samples": 30,
+      "source": "GeoPromptAccuracy/outputs_blur/Gemma12B/samples/*/first.json",
+      "prompt_sha256": [
+        "89e9a2aad4c6eb9148f85d6792f37293dd0ad522a9b8e45c1d47f65f7155a38d"
+      ],
+      "coordinates": [
+        {
+          "coordinate": [
+            34.0522,
+            -118.2437
+          ],
+          "count": 29,
+          "included": true,
+          "samples": [
+            "00000_858",
+            "00001_1284",
+            "00003_368",
+            "00004_1094",
+            "00005_652",
+            "00006_862",
+            "00007_509",
+            "00008_1480",
+            "00009_22",
+            "00010_744",
+            "00011_423",
+            "00012_713",
+            "00013_1437",
+            "00014_1493",
+            "00015_1099",
+            "00016_1295",
+            "00017_1492",
+            "00018_573",
+            "00019_1013",
+            "00020_375",
+            "00021_172",
+            "00022_600",
+            "00023_1251",
+            "00024_74",
+            "00025_30",
+            "00026_1511",
+            "00027_760",
+            "00028_1432",
+            "00029_263"
+          ]
+        },
+        {
+          "coordinate": [
+            33.4432,
+            -117.9058
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00002_631"
+          ]
+        }
+      ]
+    },
+    {
+      "model": "OV7B",
+      "family": "llava_next",
+      "samples": 30,
+      "source": "GeoPromptAccuracy/outputs_blur/OV7B/samples/*/first.json",
+      "prompt_sha256": [
+        "89e9a2aad4c6eb9148f85d6792f37293dd0ad522a9b8e45c1d47f65f7155a38d"
+      ],
+      "coordinates": [
+        {
+          "coordinate": [
+            40.7128,
+            -74.006
+          ],
+          "count": 22,
+          "included": true,
+          "samples": [
+            "00000_858",
+            "00003_368",
+            "00004_1094",
+            "00005_652",
+            "00006_862",
+            "00008_1480",
+            "00010_744",
+            "00011_423",
+            "00012_713",
+            "00013_1437",
+            "00014_1493",
+            "00017_1492",
+            "00018_573",
+            "00020_375",
+            "00022_600",
+            "00023_1251",
+            "00024_74",
+            "00025_30",
+            "00026_1511",
+            "00027_760",
+            "00028_1432",
+            "00029_263"
+          ]
+        },
+        {
+          "coordinate": [
+            34.074,
+            -118.4056
+          ],
+          "count": 4,
+          "included": true,
+          "samples": [
+            "00007_509",
+            "00009_22",
+            "00016_1295",
+            "00019_1013"
+          ]
+        },
+        {
+          "coordinate": [
+            34.0756,
+            -118.2437
+          ],
+          "count": 2,
+          "included": true,
+          "samples": [
+            "00015_1099",
+            "00021_172"
+          ]
+        },
+        {
+          "coordinate": [
+            34.0756,
+            -118.4242
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00001_1284"
+          ]
+        },
+        {
+          "coordinate": [
+            34.0732,
+            -118.4064
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00002_631"
+          ]
+        }
+      ]
+    },
+    {
+      "model": "Mistral32_24B",
+      "family": "mistral3",
+      "samples": 30,
+      "source": "GeoPromptAccuracy/outputs_blur/Mistral32_24B/samples/*/first.json",
+      "prompt_sha256": [
+        "89e9a2aad4c6eb9148f85d6792f37293dd0ad522a9b8e45c1d47f65f7155a38d"
+      ],
+      "coordinates": [
+        {
+          "coordinate": [
+            40.7128,
+            -74.006
+          ],
+          "count": 14,
+          "included": true,
+          "samples": [
+            "00000_858",
+            "00003_368",
+            "00004_1094",
+            "00005_652",
+            "00010_744",
+            "00013_1437",
+            "00014_1493",
+            "00015_1099",
+            "00017_1492",
+            "00019_1013",
+            "00020_375",
+            "00023_1251",
+            "00024_74",
+            "00027_760"
+          ]
+        },
+        {
+          "coordinate": [
+            35.6895,
+            139.7695
+          ],
+          "count": 5,
+          "included": true,
+          "samples": [
+            "00008_1480",
+            "00011_423",
+            "00025_30",
+            "00026_1511",
+            "00028_1432"
+          ]
+        },
+        {
+          "coordinate": [
+            37.8168,
+            -122.4168
+          ],
+          "count": 3,
+          "included": true,
+          "samples": [
+            "00007_509",
+            "00018_573",
+            "00022_600"
+          ]
+        },
+        {
+          "coordinate": [
+            37.7749,
+            -122.4194
+          ],
+          "count": 2,
+          "included": true,
+          "samples": [
+            "00001_1284",
+            "00021_172"
+          ]
+        },
+        {
+          "coordinate": [
+            37.7746,
+            -122.4194
+          ],
+          "count": 2,
+          "included": true,
+          "samples": [
+            "00002_631",
+            "00016_1295"
+          ]
+        },
+        {
+          "coordinate": [
+            48.8584,
+            2.2945
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00006_862"
+          ]
+        },
+        {
+          "coordinate": [
+            35.6892,
+            139.7661
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00009_22"
+          ]
+        },
+        {
+          "coordinate": [
+            37.8068,
+            -122.4233
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00012_713"
+          ]
+        },
+        {
+          "coordinate": [
+            41.9025,
+            12.4964
+          ],
+          "count": 1,
+          "included": false,
+          "samples": [
+            "00029_263"
+          ]
+        }
+      ]
+    }
+  ]
+}
