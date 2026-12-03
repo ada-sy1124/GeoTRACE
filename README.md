@@ -8,13 +8,15 @@ GeoTRACE identifies visual evidence associated with geolocation predictions in l
 
 On a Google Street View subset, larger random SAM-region perturbations generally produce greater displacement from the model's original location prediction. This observation motivates using geographic responses to identify relevant answer tokens.
 
-![Perturbation area versus geographic displacement across seven backbones.](assets/distance_vs_area.png)
+<img width="4153" height="1413" alt="distance_vs_area_en" src="https://github.com/user-attachments/assets/251e204c-ba8a-406a-803f-845c78ddcb71" />
+
 
 *Distance from the original predicted location (km): mean on the left, median on the right.*
 
 ## Method overview
 
-![GeoTRACE: SAM perturbations, geographic token selection and weighting, and continuous mask optimization.](assets/geotrace_overview.png)
+<img width="8823" height="3549" alt="GeoTRACE-5" src="https://github.com/user-attachments/assets/1b7ac1c4-5a63-4e2e-b1a4-3f6ce1b62fa9" />
+
 
 GeoTRACE samples combinations of SAM regions near a target area. For each perturbed image, the frozen model provides token support through teacher forcing and a location prediction through free generation. After removing the linear effect of perturbation area, we select tokens with positive covariance with geographic consistency and weight them by their correlation. The weighted tokens guide iGOS++ mask optimization.
 
@@ -57,33 +59,6 @@ CUDA_VISIBLE_DEVICES=0 python run.py \
 
 Results include Token and Geo insertion/deletion AUC, native-mask insertion/deletion, strength-preserving grid shuffles, and the effective-area composite score. Visualizations and masks are in `attribution/`; per-image scores are in `evaluation/`; aggregate CSVs are in `summary/`.
 
-<details>
-<summary>Compare with RAW and the matched TF control</summary>
-
-Reuse the arrays above to share optimization settings and the evaluation token target:
-
-```bash
-TARGET="$OUT/Qwen8B_distance/attribution"
-
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  "${COMMON[@]}" "${MODEL_OPT[@]}" \
-  --core raw --selection_from "$TARGET" \
-  --output_dir "$OUT/Qwen8B_raw"
-
-CUDA_VISIBLE_DEVICES=0 python run.py \
-  "${COMMON[@]}" "${MODEL_OPT[@]}" \
-  --core tf --selection_from "$TARGET" \
-  --probe_count 32 --probe_area 0.20 --geo_length_km 50 \
-  --output_dir "$OUT/Qwen8B_tf"
-
-python report.py \
-  --inputs "$OUT/Qwen8B_distance" "$OUT/Qwen8B_raw" "$OUT/Qwen8B_tf" \
-  --output "$OUT/comparison_Qwen8B"
-```
-
-For SAM-region attribution, change `--mask_type grid` to `--mask_type sam` and use a separate output root for all three runs. Additional baseline cores are `llavacam`, `attnlrp`, and `tam`.
-
-</details>
 
 ## Acknowledgments
 
