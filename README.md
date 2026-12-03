@@ -8,13 +8,15 @@ GeoTRACE identifies visual evidence associated with geolocation predictions in l
 
 On a Google Street View subset, larger random SAM-region perturbations generally produce greater displacement from the model's original location prediction. This observation motivates using geographic responses to identify relevant answer tokens.
 
-![Perturbation area versus geographic displacement across seven backbones.](assets/distance_vs_area.png)
+<img width="4153" height="1413" alt="distance_vs_area_en" src="https://github.com/user-attachments/assets/6604c15a-1f3c-46b1-8fe0-2002cb258aab" />
+
 
 *Distance from the original predicted location (km): mean on the left, median on the right.*
 
 ## Method overview
 
-![GeoTRACE: SAM perturbations, geographic token selection and weighting, and continuous mask optimization.](assets/geotrace_overview.png)
+<img width="8823" height="3549" alt="GeoTRACE-5" src="https://github.com/user-attachments/assets/dd921420-3fb8-40bb-bc43-9e45a3ea29e7" />
+
 
 GeoTRACE samples combinations of SAM regions near a target area. For each perturbed image, the frozen model provides token support through teacher forcing and a location prediction through free generation. After removing the linear effect of perturbation area, we select tokens with positive covariance with geographic consistency and weight them by their correlation. The weighted tokens guide iGOS++ mask optimization.
 
