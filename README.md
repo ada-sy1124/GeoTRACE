@@ -95,8 +95,8 @@ If you find GeoTRACE useful, please cite our paper. The final paper metadata wil
 
 ```bibtex
 @misc{geotrace,
-  title  = {PAPER_TITLE},
-  author = {AUTHOR_NAMES},
+  title  = {What Visual Evidence Guides Geolocation in Large Vision-Language Models?},
+  author = {Siyuan Yuan},
   year   = {YEAR},
   url    = {PAPER_URL}
 }

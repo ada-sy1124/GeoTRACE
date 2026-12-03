@@ -6,7 +6,7 @@ import ast
 import re
 import torch
 from transformers import StoppingCriteria
-from llava_next.constants import IMAGE_TOKEN_INDEX
+from code.GeoToken_Weight.sources.v3.raw.llava_next.constants import IMAGE_TOKEN_INDEX
 
 
 def resize_and_center_crop(image, shortest_edge_length):

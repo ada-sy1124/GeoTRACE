@@ -3,8 +3,8 @@ import cv2
 import numpy as np
 import torch
 import torch.nn.functional as F
-from official import cam_functions
-from tam_model import ov_layout, mistral_layout
+from code.GeoTC.official import cam_functions
+from code.GeoTC.tam_model import ov_layout, mistral_layout
 
 def decoder_layer(model, family, index):
     if family == 'llava_next':
@@ -28,12 +28,12 @@ def visual_layout(space, sequence_length, tokens):
         indices, shapes = ov_layout(native, count)
         return ([start + i for i in indices], shapes)
     if family == 'internvl35':
-        from internvl_maps import visual_layout as internvl_layout
+        from code.GeoTC.internvl_maps import visual_layout as internvl_layout
         indices, shapes = internvl_layout(native)
     elif family == 'mistral3':
         indices, shapes = mistral_layout(native)
     elif family == 'gemma3' and hasattr(native, 'pan_scan_options'):
-        from gemma_maps import visual_layout as gemma_layout
+        from code.GeoTC.gemma_maps import visual_layout as gemma_layout
         indices, shapes = gemma_layout(native)
     else:
         config = native.model.config
@@ -145,10 +145,10 @@ def attribute(space, target, directory):
                 pieces.append(values[start:start+h*w].reshape(h, w))
                 start += h*w
             if a.model == 'internvl35':
-                from internvl_maps import project_source
+                from code.GeoTC.internvl_maps import project_source
                 current = project_source(space.native, pieces, space.image, space.x.device)
             elif a.model == 'gemma3' and hasattr(space.native, 'pan_scan_options'):
-                from gemma_maps import project_source
+                from code.GeoTC.gemma_maps import project_source
                 current = project_source(space.native, pieces, space.image, space.x.device)
             else:
                 current = float_source(pieces, space.image, space.x.device)
@@ -164,10 +164,10 @@ def attribute(space, target, directory):
     source = mean / maximum if maximum > 0 else mean
     info = dict(tf_forward_calls=calls, backward_calls=calls, generation_calls=0, layer=name, cam_layer=a.cam_layer, smoothing_samples=a.cam_samples, noise_std=a.cam_noise_std, noise_domain='EAGLE: original RGB + Gaussian std 25.5, clip [0,255], uint8, then native preprocessing', target='sum of non-special fixed-reference answer logits; correctly shifted causal positions', target_positions=target.positions, image_token_positions=layout, vision_shapes=shapes, gradient_rule='EAGLE ReLU gradients, spatial mean, mean weighted activations, positive CAM', normalization='EAGLE: per-draw maximum normalization, source projection, float32 mean, final maximum normalization; no threshold', feature_gradient='exact downstream derivative at native MLP-input normalized states; forward unchanged', branch_fusion='native tile geometry; equal global/local source-map mean' if len(pieces) > 1 else 'none', constant_cam=bool(source.max() == source.min()), all_zero_cam=bool(maximum == 0), perturbations=trace, implementation='eagle_llavacam_v1', clean_control=a.cam_samples == 0)
     if a.model == 'internvl35':
-        from internvl_maps import geometry_info
+        from code.GeoTC.internvl_maps import geometry_info
         info.update(geometry_info(space.native))
     elif a.model == 'gemma3' and hasattr(space.native, 'pan_scan_options'):
-        from gemma_maps import geometry_info
+        from code.GeoTC.gemma_maps import geometry_info
         info.update(geometry_info(space.native))
     info['noise_seed'] = getattr(a, 'cam_seed', None)
     return (source.detach(), info)

@@ -1,8 +1,8 @@
 import torch
 import torch.nn as nn
 import inspect
-import lxt.explicit.functional as lf
-import lxt.explicit.special as ls
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.special as ls
 import torch.fx
 
 

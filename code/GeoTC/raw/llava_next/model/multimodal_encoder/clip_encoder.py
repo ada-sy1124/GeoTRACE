@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from llava_next.utils import rank0_print
+from code.GeoTC.raw.llava_next.utils import rank0_print
 from transformers import CLIPVisionModel, CLIPImageProcessor, CLIPVisionConfig
 
 try:

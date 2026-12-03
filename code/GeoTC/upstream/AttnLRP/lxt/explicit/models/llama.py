@@ -63,11 +63,11 @@ _CONFIG_FOR_DOC = "LlamaConfig"
 ######################### LXT #########################
 #######################################################
 
-from lxt.explicit.modules import RMSNormIdentity
-import lxt.explicit.functional as lf
-import lxt.explicit.modules as lm
-import lxt.explicit.rules as rules
-from lxt.explicit.core import Composite
+from code.GeoTC.upstream.AttnLRP.lxt.explicit.modules import RMSNormIdentity
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.modules as lm
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.rules as rules
+from code.GeoTC.upstream.AttnLRP.lxt.explicit.core import Composite
 
 from bitsandbytes.nn import Linear4bit, Linear8bitLt
 

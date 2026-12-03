@@ -2,7 +2,7 @@
 
 import torch
 
-from raw_selection import paper_selection
+from code.GeoToken_Weight.sources.v3.raw.raw_selection import paper_selection
 
 
 class TokenizerView:

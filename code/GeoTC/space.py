@@ -1,6 +1,6 @@
 """Native preprocessing and masks, reused without changing the model task."""
 
-import shared
+import code.GeoTC.shared as shared
 import cv2
 import numpy as np
 from PIL import Image
@@ -10,7 +10,7 @@ import torch.nn.functional as F
 from adapters import Teacher
 from hf_adapter import raw_functions
 from prompt import GEO_PROMPT
-from GeoRound.prompt_runtime import reference_token_limit
+from code.GeoRound.prompt_runtime import reference_token_limit
 from representations import SAM
 from sam_optimizer import regularization as sam_regularization
 from blur_baseline import make as make_baseline

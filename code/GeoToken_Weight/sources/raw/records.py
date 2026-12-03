@@ -8,8 +8,8 @@ import time
 import numpy as np
 import torch
 
-from geo_eval import save_rgb, write_json
-from GeoRound.result_storage import save_masks, save_mask_view
+from code.GeoToken_Weight.sources.raw.geo_eval import save_rgb, write_json
+from code.GeoRound.result_storage import save_masks, save_mask_view
 
 
 def seed_all(seed):
@@ -45,6 +45,6 @@ def save_results(directory, result, x, b, masks, source_mask, image, processor, 
     if regions is not None:
         np.save(directory/'region_strengths.npy', (1-retention).cpu().numpy().ravel())
     if branches is not None:
-        from sources.v3.dual_output import save_dual
+        from code.GeoToken_Weight.sources.v3.dual_output import save_dual
         save_dual(directory, branches, result)
     save_mask_view(directory, image, source_mask)

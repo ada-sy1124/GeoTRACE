@@ -1,9 +1,9 @@
 """Plain TF on RAW's source prefix, retaining the existing score and noisy IG."""
 
-import shared
+import code.GeoToken_Weight.sources.v3.shared as shared
 import torch
 from hf_adapter import RawImage
-from targets import Target, token_scores
+from code.GeoToken_Weight.sources.v3.targets import Target, token_scores
 from token_weighting import reference_token_count
 
 

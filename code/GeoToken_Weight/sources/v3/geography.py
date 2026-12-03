@@ -5,13 +5,13 @@ import json
 from pathlib import Path
 from geographiclib.geodesic import Geodesic
 import torch
-from coordinate_protocol import COORDINATE_PROMPT, PARSER_ID, parse_coordinate_answer
+from code.GeoToken_Weight.sources.v3.coordinate_protocol import COORDINATE_PROMPT, PARSER_ID, parse_coordinate_answer
 from geo_eval import SCALES_KM, decode_answer, write_json
-from geo_scoring import SCORING_ID, score_draw, score_observation
+from code.GeoToken_Weight.sources.v3.geo_scoring import SCORING_ID, score_draw, score_observation
 from records import timestamp
-from targets import Target, token_scores
+from code.GeoToken_Weight.sources.v3.targets import Target, token_scores
 from prompt_runtime import geographic_settings, matching_reference, geographic_early_stop
-from GeoRound.coordinate_generation import generation_kwargs, geographic_answer
+from code.GeoRound.coordinate_generation import generation_kwargs, geographic_answer
 FORMULAS = {'distance': 'length/(length+WGS84_distance_km)'}
 
 
@@ -72,7 +72,7 @@ class CoordinateChannel:
         self.reference = dict(self.reference, prompt=self.prompt)
         tokenizer = self.native.processor.tokenizer
         if self.reference['valid']:
-            from coordinate_tokens import coordinate_exclusion
+            from code.GeoToken_Weight.coordinate_tokens import coordinate_exclusion
             complete = Target.from_answer(tokenizer, self.reference)
             scope = coordinate_exclusion(tokenizer, complete.tokens, self.reference)
             positions = scope['excluded_coordinate_positions']

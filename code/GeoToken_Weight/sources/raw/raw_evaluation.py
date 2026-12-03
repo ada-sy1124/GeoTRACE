@@ -10,8 +10,8 @@ import time
 import numpy as np
 import torch
 
-from evaluation import write_summary as write_common_summary
-from geo_eval import write_json
+from code.GeoToken_Weight.sources.raw.evaluation import write_summary as write_common_summary
+from code.GeoToken_Weight.sources.raw.geo_eval import write_json
 
 
 PROTOCOL = "raw_source_del_ins_v1"

@@ -18,12 +18,12 @@ import warnings
 
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig, BitsAndBytesConfig
 import torch
-from cambrian.constants import DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
+from code.GeoToken_Weight.sources.raw.cambrian.constants import DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
 
 from ezcolorlog import root_logger as logger
 
-from cambrian.model.language_model.cambrian_llama import CambrianLlamaForCausalLM
-from cambrian.model.language_model.cambrian_mistral import CambrianMistralForCausalLM
+from code.GeoToken_Weight.sources.raw.cambrian.model.language_model.cambrian_llama import CambrianLlamaForCausalLM
+from code.GeoToken_Weight.sources.raw.cambrian.model.language_model.cambrian_mistral import CambrianMistralForCausalLM
 from accelerate import infer_auto_device_map, dispatch_model
 
 def load_pretrained_model_cambrian(model_path, model_base, model_name, load_8bit=False, load_4bit=False, device_map="auto", device="cuda", use_flash_attn=False, **kwargs):
@@ -55,7 +55,7 @@ def load_pretrained_model_cambrian(model_path, model_base, model_name, load_8bit
         if 'lora' in model_name.lower() and model_base is None:
             warnings.warn('There is `lora` in model name but no `model_base` is provided. If you are loading a LoRA model, please provide the `model_base` argument. Detailed instruction: https://github.com/haotian-liu/LLaVA#launch-a-model-worker-lora-weights-unmerged.')
         if 'lora' in model_name.lower() and model_base is not None:
-            from cambrian.model.language_model.cambrian_llama import CambrianConfig
+            from code.GeoToken_Weight.sources.raw.cambrian.model.language_model.cambrian_llama import CambrianConfig
             lora_cfg_pretrained = CambrianConfig.from_pretrained(model_path)
             tokenizer = AutoTokenizer.from_pretrained(model_base, use_fast=False)
             logger.info('Loading Cambrian from base model...')
@@ -109,7 +109,7 @@ def load_pretrained_model_cambrian(model_path, model_base, model_name, load_8bit
                     **kwargs
                 )
             elif 'phi3' in model_name.lower():
-                from cambrian.model.language_model.cambrian_phi3 import CambrianPhi3ForCausalLM
+                from code.GeoToken_Weight.sources.raw.cambrian.model.language_model.cambrian_phi3 import CambrianPhi3ForCausalLM
                 tokenizer = AutoTokenizer.from_pretrained(model_path)
                 model = CambrianPhi3ForCausalLM.from_pretrained(
                     model_path,

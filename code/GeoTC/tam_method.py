@@ -3,8 +3,8 @@
 import numpy as np
 import torch
 
-from official import tam_functions
-from tam_model import hidden_states, Projection, LogitsView, sequence_layout, ProcessorView, map_to_source
+from code.GeoTC.official import tam_functions
+from code.GeoTC.tam_model import hidden_states, Projection, LogitsView, sequence_layout, ProcessorView, map_to_source
 
 
 @torch.no_grad()
@@ -65,11 +65,11 @@ def attribute(space, target, directory):
                 task_adaptation='Original TAM per-round maps and full ECI history; '
                                 'answer-level equal mean added outside the official core.')
     if space.args.model == 'internvl35':
-        from internvl_maps import geometry_info
+        from code.GeoTC.internvl_maps import geometry_info
         info.update(internvl_geometry=geometry_info(space.native), ov_fusion=None,
                     adapter_version='official_tam_answer_mean_internvl_v1')
     elif space.args.model == 'gemma3' and hasattr(space.native, 'pan_scan_options'):
-        from gemma_maps import geometry_info
+        from code.GeoTC.gemma_maps import geometry_info
         info.update(gemma_geometry=geometry_info(space.native), ov_fusion=None,
                     adapter_version='official_tam_answer_mean_gemma_pan_scan_v1')
     info.update(source_min=float(source.min()), source_max=float(source.max()),

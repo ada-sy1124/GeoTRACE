@@ -58,7 +58,8 @@ def test_native_raw_parser_keeps_original_first_token_policy():
         assert args.normalize_token_loss == 0
         import pytest
         for option, value in (('--weight', '0'), ('--weight_mode', 'correlation'),
-                              ('--normalize_token_loss', '1'), ('--task_weight', '100')):
+                              ('--normalize_token_loss', '1'), ('--task_weight', '100'),
+                              ('--regularizer', 'raw'), ('--regularization', 'raw')):
             with pytest.raises(SystemExit):
                 scope['arguments'](['--model_path', '/model', '--data_path', '/data',
                     '--image_folder', '/images', '--output_dir', '/out', option, value])

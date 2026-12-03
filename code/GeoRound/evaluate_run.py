@@ -1,6 +1,6 @@
 """Model-loading settings reused by the final GeoScale evaluator."""
-from backbone_options import BACKBONE_KEYS
-from blur_baseline import KEYS as BLUR_KEYS
+from code.GeoRound.backbone_options import BACKBONE_KEYS
+from code.GeoRound.blur_baseline import KEYS as BLUR_KEYS
 
 def runtime_info(model):
     import torch

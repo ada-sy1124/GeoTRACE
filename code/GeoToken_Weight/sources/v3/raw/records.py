@@ -8,8 +8,8 @@ import time
 import numpy as np
 import torch
 
-from geo_eval import save_rgb, write_json
-from GeoRound.result_storage import save_masks, save_mask_view
+from code.GeoToken_Weight.sources.v3.raw.geo_eval import save_rgb, write_json
+from code.GeoRound.result_storage import save_masks, save_mask_view
 
 
 def seed_all(seed):

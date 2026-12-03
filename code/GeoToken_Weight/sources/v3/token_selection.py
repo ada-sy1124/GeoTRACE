@@ -1,8 +1,8 @@
 """Geographic hard selection with frozen positive Pearson weights; full-answer TF control."""
 
-from targets import Target
-from prompts import GEO_PROMPT
-from token_weights import correlation_weights
+from code.GeoToken_Weight.sources.v3.targets import Target
+from code.GeoToken_Weight.sources.v3.prompts import GEO_PROMPT
+from code.GeoToken_Weight.sources.v3.token_weights import correlation_weights
 from token_weighting import task_coefficient_total, reference_token_count, token_loss_reduction, fixed_objective_metadata
 
 

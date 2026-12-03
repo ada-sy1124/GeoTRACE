@@ -126,7 +126,7 @@ def score_pairs(native, controls, score):
 
 def geographic_score(answer, reference, model, tau, power):
     # Share AUC's ordering: invalid reference, recognized zero output, invalid answer, distance.
-    from scoring import score_observation
+    from code.GeoScale.scoring import score_observation
     return score_observation(dict(answers=[answer]), reference, model, tau, power)[0]
 
 
@@ -138,8 +138,8 @@ def random_controls(mask, sample, seed, grid_size, num_random, cache_path,
     Tau and requested draw count do not enter the cache key. Offline placeholders
     never enter the cache. Random masks themselves are regenerated, not saved.
     """
-    from originals import read, write
-    from GeoRound.coordinate_output import parse_coordinate_answer
+    from code.GeoScale.originals import read, write
+    from code.GeoRound.coordinate_output import parse_coordinate_answer
     mask_statistics(mask)
     grid = working_mask(mask, grid_size)
     key = fingerprint(dict(context, protocol=RANDOM_CACHE_PROTOCOL, source=array_digest(mask),

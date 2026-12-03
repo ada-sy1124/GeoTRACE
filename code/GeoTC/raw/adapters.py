@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import torch
 from torch.utils.checkpoint import checkpoint
 
-from hf_adapter import GemmaImage, QwenImage, RawImage, load_model
-from geo_eval import decode_answer
+from code.GeoTC.raw.hf_adapter import GemmaImage, QwenImage, RawImage, load_model
+from code.GeoTC.raw.geo_eval import decode_answer
 
 
 class Teacher:
@@ -29,9 +29,9 @@ class OneVisionImage(RawImage):
     """Native OneVision anyres inputs and TF alignment, as used by RawGeo."""
 
     def __init__(self, model, processor, image, prompt, max_new_tokens):
-        from llava_next.conversation import conv_qwen
-        from llava_next.mm_utils import process_images_next, tokenizer_image_token
-        from llava_next.constants import DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
+        from code.GeoTC.raw.llava_next.conversation import conv_qwen
+        from code.GeoTC.raw.llava_next.mm_utils import process_images_next, tokenizer_image_token
+        from code.GeoTC.raw.llava_next.constants import DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
 
         self.model, self.processor = model, processor
         self.device = model.get_input_embeddings().weight.device
@@ -46,13 +46,13 @@ class OneVisionImage(RawImage):
                                             return_tensors="pt").unsqueeze(0).to(self.device)
 
     def preprocess(self, image):
-        from llava_next.mm_utils import process_images_next
+        from code.GeoTC.raw.llava_next.mm_utils import process_images_next
         x, _ = process_images_next([image], self.processor.image_processor, self.model.config)
         return x[0].to(device=self.device, dtype=self.model.dtype)
 
     @torch.no_grad()
     def generate(self, image):
-        from GeoRound.coordinate_generation import generation_kwargs
+        from code.GeoRound.coordinate_generation import generation_kwargs
         # SigLIP returns features in its input image dtype. Match the model's
         # projector after an explicit FP32 conversion as well as native FP16.
         ids = self.model.generate(self.prompt, images=[image.to(dtype=self.model.dtype)], image_sizes=self.image_sizes,
@@ -127,7 +127,7 @@ def load(args):
     if args.model != "llava_next":
         model, processor = load_model(args)
         return model, processor, GemmaImage if args.model == "gemma3" else QwenImage
-    from llava_next.model.builder import load_pretrained_model_next
+    from code.GeoTC.raw.llava_next.model.builder import load_pretrained_model_next
     tokenizer, model, processor, _ = load_pretrained_model_next(
         args.model_path, None, "llava_qwen", device_map=args.device_map,
         torch_dtype="float16", attn_implementation=args.attn_implementation)

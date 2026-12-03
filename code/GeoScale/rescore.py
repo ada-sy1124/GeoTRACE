@@ -3,16 +3,16 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
-from originals import ROUND, MODELS, module, read, write, flags, evaluation_imports
-from scoring import PROTOCOL, TOKEN_AUC_SCORING, TOKEN_SUPPORT_FORMULA, summarize_sample
+from code.GeoScale.originals import ROUND, MODELS, module, read, write, flags, evaluation_imports
+from code.GeoScale.scoring import PROTOCOL, TOKEN_AUC_SCORING, TOKEN_SUPPORT_FORMULA, summarize_sample
 from geo_scoring import SCORING_ID, DEFAULT_COORDINATES
 from token_prefix import original_selection_positions
 from sample_range import includes, sampling_metadata, selection_description
 from result_storage import load_model_masks
 from blur_baseline import settings as blur_settings, overrides as blur_overrides, cache_matches_baseline
 from prompt_runtime import geographic_settings, geographic_early_stop, matching_reference, cache_matches, stamp as stamp_geo
-from GeoRound.coordinate_output import parse_coordinate_answer
-from native_metrics import definition as native_definition, random_controls, native_summary, array_digest, fingerprint
+from code.GeoRound.coordinate_output import parse_coordinate_answer
+from code.GeoScale.native_metrics import definition as native_definition, random_controls, native_summary, array_digest, fingerprint
 from backbone_options import BACKBONE_KEYS
 from recipes import checkpoint_name
 
@@ -438,5 +438,5 @@ def evaluate(options, extra, source, selection_root, root, *, random_seed=None,
         saved_masks=len(directories), evaluated_masks=len(directories), **sampling))
     print(f"Evaluation finished: {len(directories)} masks evaluated; "
           f"requested {requested}", flush=True)
-    from report import report
+    from code.GeoScale.report import report
     report([root], root / "summary")

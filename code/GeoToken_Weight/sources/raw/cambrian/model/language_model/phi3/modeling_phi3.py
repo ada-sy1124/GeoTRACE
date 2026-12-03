@@ -47,7 +47,7 @@ from transformers.utils import (
 )
 from .configuration_phi3 import Phi3Config
 
-from cambrian.utils import IS_XLA_AVAILABLE
+from code.GeoToken_Weight.sources.raw.cambrian.utils import IS_XLA_AVAILABLE
 
 
 logger = logging.get_logger(__name__)

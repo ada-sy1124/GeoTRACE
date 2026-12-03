@@ -5,7 +5,7 @@ import shlex
 import subprocess
 import sys
 
-from originals import WORKSPACE, runner, flags, module
+from code.GeoScale.originals import WORKSPACE, runner, flags, module
 
 scale_arguments = module('geoscale_area_runner', Path(__file__).with_name('run.py')).arguments
 

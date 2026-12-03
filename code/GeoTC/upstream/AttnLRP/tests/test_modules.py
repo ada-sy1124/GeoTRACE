@@ -2,10 +2,10 @@ import pytest
 import math
 import torch
 import torch.nn as nn
-import lxt.explicit.modules as lm
-import lxt.explicit.special as ls
-import lxt.explicit.rules as rules
-from lxt.explicit.core import Composite
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.modules as lm
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.special as ls
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.rules as rules
+from code.GeoTC.upstream.AttnLRP.lxt.explicit.core import Composite
 
 def test_LayerNorm():
 

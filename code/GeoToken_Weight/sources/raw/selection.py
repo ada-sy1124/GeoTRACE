@@ -6,7 +6,7 @@ import sys
 sys.path.append(str(Path(__file__).resolve().parents[3]/"GeoRound"))
 from token_prefix import answer_tokens
 
-from raw_selection import paper_selection
+from code.GeoToken_Weight.sources.raw.raw_selection import paper_selection
 
 
 class TokenizerView:

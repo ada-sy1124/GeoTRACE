@@ -19,9 +19,9 @@ import shutil
 
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig, BitsAndBytesConfig
 import torch
-from llava_next.model import *
-from llava_next.constants import DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
-from llava_next.utils import rank0_print
+from code.GeoToken_Weight.sources.v3.raw.llava_next.model import *
+from code.GeoToken_Weight.sources.v3.raw.llava_next.constants import DEFAULT_IMAGE_PATCH_TOKEN, DEFAULT_IM_START_TOKEN, DEFAULT_IM_END_TOKEN
+from code.GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print
 
 
 def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=False, load_4bit=False, device_map="auto", torch_dtype="float16",attn_implementation="flash_attention_2", customized_config=None, overwrite_config=None, **kwargs):
@@ -69,7 +69,7 @@ def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=Fal
                 tokenizer = AutoTokenizer.from_pretrained(model_base, use_fast=False)
                 model = LlavaMixtralForCausalLM.from_pretrained(model_base, low_cpu_mem_usage=True, config=lora_cfg_pretrained, attn_implementation=attn_implementation, **kwargs)
             elif "mistral" in model_name.lower():
-                from llava.model.language_model.llava_mistral import LlavaMistralConfig
+                from code.GeoToken_Weight.sources.v3.raw.llava.model.language_model.llava_mistral import LlavaMistralConfig
 
                 lora_cfg_pretrained = LlavaMistralConfig.from_pretrained(model_path)
                 tokenizer = AutoTokenizer.from_pretrained(model_base, use_fast=False)
@@ -81,7 +81,7 @@ def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=Fal
                 tokenizer = AutoTokenizer.from_pretrained(model_base, use_fast=False)
                 model = LlavaGemmaForCausalLM.from_pretrained(model_base, low_cpu_mem_usage=True, config=lora_cfg_pretrained, attn_implementation=attn_implementation, **kwargs)
             else:
-                from llava.model.language_model.llava_llama import LlavaConfig
+                from code.GeoToken_Weight.sources.v3.raw.llava.model.language_model.llava_llama import LlavaConfig
 
                 lora_cfg_pretrained = LlavaConfig.from_pretrained(model_path)
                 tokenizer = AutoTokenizer.from_pretrained(model_base, use_fast=False)
@@ -139,7 +139,7 @@ def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=Fal
                 or "llava-v1.6-34b" in model_name.lower()
                 or "llava-v1.5" in model_name.lower()
             ):
-                from llava.model.language_model.llava_llama import LlavaConfig
+                from code.GeoToken_Weight.sources.v3.raw.llava.model.language_model.llava_llama import LlavaConfig
 
                 tokenizer = AutoTokenizer.from_pretrained(model_path, use_fast=False)
                 if customized_config is None:
@@ -189,7 +189,7 @@ def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=Fal
                 or "llava-v1.6-34b" in model_name.lower()
                 or "llava-v1.5" in model_name.lower()
             ):
-                from llava.model.language_model.llava_llama import LlavaConfig
+                from code.GeoToken_Weight.sources.v3.raw.llava.model.language_model.llava_llama import LlavaConfig
 
                 tokenizer = AutoTokenizer.from_pretrained(model_path, use_fast=False)
                 if customized_config is None:
@@ -220,7 +220,7 @@ def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=Fal
                         model = LlavaQwenMoeForCausalLM.from_pretrained(model_path, low_cpu_mem_usage=True, attn_implementation=attn_implementation, **kwargs)
 
                 else:
-                    from llava_next.model.language_model.llava_qwen import LlavaQwenConfig
+                    from code.GeoToken_Weight.sources.v3.raw.llava_next.model.language_model.llava_qwen import LlavaQwenConfig
                     if overwrite_config is not None:
                         llava_cfg = LlavaQwenConfig.from_pretrained(model_path)
                         rank0_print(f"Overwriting config with {overwrite_config}")
@@ -236,7 +236,7 @@ def load_pretrained_model_next(model_path, model_base, model_name, load_8bit=Fal
                 model = LlavaGemmaForCausalLM.from_pretrained(model_path, low_cpu_mem_usage=True, config=cfg_pretrained, attn_implementation=attn_implementation, **kwargs)
             else:
                 try:
-                    from llava.model.language_model.llava_llama import LlavaConfig
+                    from code.GeoToken_Weight.sources.v3.raw.llava.model.language_model.llava_llama import LlavaConfig
 
                     tokenizer = AutoTokenizer.from_pretrained(model_path, use_fast=False)
                     if customized_config is None:

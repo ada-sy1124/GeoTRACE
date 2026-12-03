@@ -9,22 +9,22 @@ import numpy as np
 from PIL import Image
 import torch
 import torch.nn.functional as F
-from adapters import Teacher, image_processor_config, load
-from evaluation import TokenSupport, evaluate
-from raw_evaluation import PROTOCOL as RAW_PROTOCOL, control_grid, evaluate as evaluate_raw, write_summary
-from geo_eval import mask_statistics, measure, reference_diagnostics, write_json, write_reference_summary
-from hf_adapter import raw_functions
-from prompt import GEO_PROMPT
+from code.GeoToken_Weight.sources.raw.adapters import Teacher, image_processor_config, load
+from code.GeoToken_Weight.sources.raw.evaluation import TokenSupport, evaluate
+from code.GeoToken_Weight.sources.raw.raw_evaluation import PROTOCOL as RAW_PROTOCOL, control_grid, evaluate as evaluate_raw, write_summary
+from code.GeoToken_Weight.sources.raw.geo_eval import mask_statistics, measure, reference_diagnostics, write_json, write_reference_summary
+from code.GeoToken_Weight.sources.raw.hf_adapter import raw_functions
+from code.GeoToken_Weight.sources.raw.prompt import GEO_PROMPT
 from runpy import run_path
 _prompt_config = run_path(str(Path(__file__).resolve().parents[3] / 'GeoScale/prompt.py'))
 GEO_EVAL_PROMPT = _prompt_config['GEO_EVAL_PROMPT']
-from GeoRound.prompt_runtime import geographic_settings, matching_reference, reference_token_limit
-from records import model_devices, save_results, seed_all, timestamp
-from representations import SAM
-from sam_optimizer import optimize as optimize_sam
-from sam_optimizer import optimize_dual as optimize_sam_dual
-from selection import select, target_tokens
-from update_diagnostics import UpdateRecorder
+from code.GeoRound.prompt_runtime import geographic_settings, matching_reference, reference_token_limit
+from code.GeoToken_Weight.sources.raw.records import model_devices, save_results, seed_all, timestamp
+from code.GeoToken_Weight.sources.raw.representations import SAM
+from code.GeoToken_Weight.sources.raw.sam_optimizer import optimize as optimize_sam
+from code.GeoToken_Weight.sources.raw.sam_optimizer import optimize_dual as optimize_sam_dual
+from code.GeoToken_Weight.sources.raw.selection import select, target_tokens
+from code.GeoToken_Weight.sources.raw.update_diagnostics import UpdateRecorder
 
 def arguments(argv=None):
     sys.path.append(str(Path(__file__).resolve().parents[3] / 'GeoRound'))
@@ -94,7 +94,7 @@ def run(args):
     reduction = token_loss_reduction()
     task_prompt = Path(args.prompt_file).read_text(encoding='utf-8') if getattr(args, 'prompt_file', None) else GEO_PROMPT
     sys.path.append(str(Path(__file__).resolve().parents[2]))
-    from resume import check_optimizer_resume, save_run_metadata, skip_sample
+    from code.GeoToken_Weight.resume import check_optimizer_resume, save_run_metadata, skip_sample
     root = Path(args.output_dir)
     args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
     if (root / 'config.json').exists() and (not args.resume):

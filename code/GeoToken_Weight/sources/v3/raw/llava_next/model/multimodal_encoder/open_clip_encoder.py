@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from transformers import CLIPImageProcessor
-from llava_next.utils import rank0_print
+from code.GeoToken_Weight.sources.v3.raw.llava_next.utils import rank0_print
 
 try:
     import open_clip

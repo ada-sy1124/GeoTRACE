@@ -1,5 +1,5 @@
 """Attribution first, shared post-hoc evaluation second; no score-based selection."""
-from config import arguments
+from code.GeoTC.config import arguments
 
 def run(args):
     import hashlib
@@ -7,7 +7,7 @@ def run(args):
     from pathlib import Path
     import shutil
     import time
-    import shared
+    import code.GeoTC.shared as shared
     import cv2
     import numpy as np
     import torch
@@ -15,7 +15,7 @@ def run(args):
     import transformers
     from adapters import image_processor_config, load
     from geo_eval import mask_statistics, save_rgb, write_json
-    from output import save_absolute
+    from code.GeoTC.output import save_absolute
     from prompt import GEO_PROMPT, COORDINATE_PROMPT
     if getattr(args, 'prompt_file', None):
         GEO_PROMPT = Path(args.prompt_file).read_text(encoding='utf-8')
@@ -23,8 +23,8 @@ def run(args):
     from records import model_devices, save_results, seed_all, timestamp
     from raw_evaluation import write_summary
     from representations import project_mask
-    from space import prepare
-    from targets import Target
+    from code.GeoTC.space import prepare
+    from code.GeoTC.targets import Target
     from sample_range import samples
     root = Path(args.output_dir)
     args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
@@ -107,18 +107,18 @@ def run(args):
             with (directory / name).open('a') as handle:
                 handle.write(json.dumps(value, allow_nan=False) + '\n')
         if args.method == 'attnlrp':
-            from attnlrp import attribute
+            from code.GeoTC.attnlrp import attribute
         elif args.method == 'tam':
-            from tam_method import attribute
+            from code.GeoTC.tam_method import attribute
         else:
-            from llava_cam import attribute
+            from code.GeoTC.llava_cam import attribute
         source, info = attribute(space, target, directory)
         if args.mask_type != 'native':
             projected = space.project_cam(source)
             source = space.source_mask(projected)
             info['representation_adaptation'] = 'mean map projection only; no SAM/grid optimization of public LRP/CAM/TAM'
         if args.method == 'tam':
-            from tam_method import finalize_mask
+            from code.GeoTC.tam_method import finalize_mask
             source = finalize_mask(source, info)
         masks = project_mask(source, x, space.resolution, space.image.size)
         retention = 1 - F.adaptive_avg_pool2d(source, (args.size, args.size))
@@ -140,7 +140,7 @@ def run(args):
         write_json(directory / 'metrics.json', row)
         save_absolute(directory, space.image, source)
         if args.method == 'attnlrp':
-            from attnlrp_display import save_display_view
+            from code.GeoTC.attnlrp_display import save_display_view
             save_display_view(space, directory, args.exclude_first_n_tokens or 0, lambda d, m: save_absolute(d, space.image, m), 'overlay.png')
         rows.append(row)
         write_summary(root, rows)

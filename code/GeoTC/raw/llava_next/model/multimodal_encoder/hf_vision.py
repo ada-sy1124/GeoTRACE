@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 
 from transformers import AutoModel, AutoImageProcessor, AutoConfig, CLIPImageProcessor
-from llava_next.utils import rank0_print
+from code.GeoTC.raw.llava_next.utils import rank0_print
 
 
 class HFVisionTower(nn.Module):

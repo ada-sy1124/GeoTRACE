@@ -37,13 +37,13 @@ def display_source(space, directory, count):
                 pieces.append(visual[start:start+length].reshape(shape))
                 start += length
             if space.args.model == 'internvl35':
-                from internvl_maps import project_source
+                from code.GeoTC.internvl_maps import project_source
                 signed = project_source(space.native, pieces, space.image, space.x.device)
             elif space.args.model == 'gemma3' and hasattr(space.native, 'pan_scan_options'):
-                from gemma_maps import project_source
+                from code.GeoTC.gemma_maps import project_source
                 signed = project_source(space.native, pieces, space.image, space.x.device)
             else:
-                from llava_cam import float_source
+                from code.GeoTC.llava_cam import float_source
                 signed = float_source(pieces, space.image, space.x.device)
     positive = signed.clamp_min(0)
     maximum = float(positive.max())

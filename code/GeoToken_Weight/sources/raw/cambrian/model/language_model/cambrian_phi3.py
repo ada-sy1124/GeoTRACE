@@ -26,7 +26,7 @@ from transformers.generation.utils import GenerateOutput
 
 from ..cambrian_arch import CambrianMetaModel, CambrianMetaForCausalLM
 
-from cambrian.utils import IS_XLA_AVAILABLE
+from code.GeoToken_Weight.sources.raw.cambrian.utils import IS_XLA_AVAILABLE
 
 
 class CambrianConfig(Phi3Config):

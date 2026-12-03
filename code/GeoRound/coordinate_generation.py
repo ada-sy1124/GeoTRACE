@@ -1,5 +1,5 @@
 """Stop geographic-only calls after the initial coordinate block, without logit changes."""
-from GeoRound.coordinate_output import first_block, parse_coordinate_answer
+from code.GeoRound.coordinate_output import first_block, parse_coordinate_answer
 
 
 class CoordinateBoundary:

@@ -50,7 +50,7 @@ def optimize(args, native, regions, raw, image, baseline, label, positions, reso
 
 def optimize_dual(args, native, regions, raw, image, baseline, label, positions, resolution, observers=None):
     """Reuse the existing raw-equivalent four-term solver on SAM parameters."""
-    from sources.v3.dual_optimizer import optimize as dual_optimize, task_gradient
+    from code.GeoToken_Weight.sources.v3.dual_optimizer import optimize as dual_optimize, task_gradient
 
     settings = SimpleNamespace(**dict(vars(args), regularizer='raw'))
     space = SimpleNamespace(

@@ -5,10 +5,10 @@ import shlex
 import subprocess
 import sys
 
-from recipes import WORKSPACE, MODELS, PROJECTS, OPTIMIZER_KEYS, baseline_recipe, candidate_recipe, constant, flags
-from backbone_options import EXTENDED_MODELS, add_backbone_options, backbone_values
-from sample_range import add_start_option, add_random_option, nonnegative
-from prompt_runtime import reference_token_limit
+from code.GeoRound.recipes import WORKSPACE, MODELS, PROJECTS, OPTIMIZER_KEYS, baseline_recipe, candidate_recipe, constant, flags
+from code.GeoRound.backbone_options import EXTENDED_MODELS, add_backbone_options, backbone_values
+from code.GeoRound.sample_range import add_start_option, add_random_option, nonnegative
+from code.GeoRound.prompt_runtime import reference_token_limit
 
 FLOAT_OVERRIDES = ('lr', 'L1', 'L2', 'L3', 'momentum', 'gamma', 'probe_area', 'geo_length_km')
 INT_OVERRIDES = ('size', 'iterations', 'ig_iter', 'probe_count')
@@ -20,7 +20,6 @@ def arguments(argv=None):
     p.add_argument('--core', choices=('distance', 'tf', 'raw', 'llavacam', 'attnlrp', 'tam'), required=True)
     p.add_argument('--output_dir', required=True)
     p.add_argument('--method', choices=('iGOS++',), default='iGOS++')
-    p.add_argument('--regularizer', '--regularization', choices=('raw',), default='raw')
     p.add_argument('--mask_type', choices=('grid', 'sam'), default='grid',
                    help='Distance/TF SAM updates divide total gradients by region pixel fraction; grid is unchanged')
     p.add_argument('--model_cache', default='/root/autodl-tmp/model_cache')

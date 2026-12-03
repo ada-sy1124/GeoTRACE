@@ -14,7 +14,7 @@ from torch import nn
 import torchvision.transforms.functional as TF
 
 import numpy as np
-from utils import SubRegionDivision, mkdir
+from code.GeoToken_Weight.sources.raw.utils import SubRegionDivision, mkdir
 
 from tqdm import tqdm
 

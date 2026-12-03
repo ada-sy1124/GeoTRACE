@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-import shared
+import code.GeoTC.shared as shared
 import torch
 from raw_selection import paper_selection
 from selection import target_tokens

@@ -19,7 +19,7 @@ import torch
 import torchvision
 import time
 
-from llava.utils import rank0_print
+from code.GeoToken_Weight.sources.raw.llava.utils import rank0_print
 
 
 class EvaViTWrapper(nn.Module):

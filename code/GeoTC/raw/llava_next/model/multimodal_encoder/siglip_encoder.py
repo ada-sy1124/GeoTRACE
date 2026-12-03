@@ -28,7 +28,7 @@ from transformers.modeling_outputs import BaseModelOutput, BaseModelOutputWithPo
 from transformers.modeling_utils import PreTrainedModel
 from transformers import PretrainedConfig
 from transformers.utils import ModelOutput
-from llava_next.utils import rank0_print
+from code.GeoTC.raw.llava_next.utils import rank0_print
 
 
 class SigLipImageProcessor:

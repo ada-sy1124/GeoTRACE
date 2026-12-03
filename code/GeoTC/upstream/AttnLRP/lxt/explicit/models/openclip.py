@@ -3,10 +3,10 @@ import itertools
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from lxt.explicit.core import Composite
-import lxt.explicit.functional as lf
-import lxt.explicit.modules as lm
-import lxt.explicit.rules as rules
+from code.GeoTC.upstream.AttnLRP.lxt.explicit.core import Composite
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.modules as lm
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.rules as rules
 
 import open_clip
 import open_clip.transformer

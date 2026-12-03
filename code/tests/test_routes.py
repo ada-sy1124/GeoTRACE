@@ -75,7 +75,8 @@ def test_shared_optimizer_defaults_and_overrides_reach_all_three_cores():
                     parse=scope['arguments'] if core=='raw' else parser.arguments
                     native=parse(flags(parameters))
                     assert native.normalize_token_loss==0 and native.task_weight==1
-                    assert not {'weight','weight_mode','normalize_token_loss','task_weight'} & parameters.keys()
+                    assert not {'weight','weight_mode','normalize_token_loss','task_weight',
+                                'regularizer','regularization'} & parameters.keys()
                     actual={k:getattr(native,k) for k in OPTIMIZER_KEYS}
                     assert actual=={k:parameters[k] for k in OPTIMIZER_KEYS}
                     values.append(actual)
@@ -95,6 +96,7 @@ def test_removed_objective_switches_are_rejected():
         base=['--model','Qwen8B','--core',core,'--output_dir','/tmp/fixed-objective']
         for option,value in (('--weight','0'),('--weight_mode','correlation'),
                              ('--task_weight','100'),('--normalize_token_loss','1'),
+                             ('--regularizer','raw'),('--regularization','raw'),
                              ('--adaptive_regularization','0'),('--reg_ratio_L1','.1'),
                              ('--method','iGOS+')):
             with pytest.raises(SystemExit):

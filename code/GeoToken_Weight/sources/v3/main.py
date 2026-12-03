@@ -1,5 +1,5 @@
 """GeoToken hard sets with an unchanged TF inner loop and independent evaluation."""
-from config import arguments
+from code.GeoToken_Weight.sources.v3.config import arguments
 
 def run(args):
     import csv
@@ -8,7 +8,7 @@ def run(args):
     from pathlib import Path
     import sys
     import time
-    import shared
+    import code.GeoToken_Weight.sources.v3.shared as shared
     from prompt_runtime import reference_token_limit, geographic_early_stop
     args.max_new_tokens = reference_token_limit(args)
     from sample_range import samples, indices
@@ -16,28 +16,28 @@ def run(args):
     import torch
     import transformers
     from adapters import image_processor_config, load
-    from area_targets import run_targets, aggregate_targets
-    from calibration import run_probes
-    from core import Objective
-    from dual_optimizer import optimize as optimize_dual, update_metadata
-    from dual_output import save_dual
-    from dual_evaluation import PROTOCOL, write_summary
+    from code.GeoToken_Weight.sources.v3.area_targets import run_targets, aggregate_targets
+    from code.GeoToken_Weight.sources.v3.calibration import run_probes
+    from code.GeoToken_Weight.sources.v3.core import Objective
+    from code.GeoToken_Weight.sources.v3.dual_optimizer import optimize as optimize_dual, update_metadata
+    from code.GeoToken_Weight.sources.v3.dual_output import save_dual
+    from code.GeoToken_Weight.sources.v3.dual_evaluation import PROTOCOL, write_summary
     from geo_eval import SCALES_KM, mask_statistics, write_json
-    from output import save_absolute
-    from prompts import GEO_PROMPT, probe_parser, probe_prompt, probe_token_limit
+    from code.GeoToken_Weight.sources.v3.output import save_absolute
+    from code.GeoToken_Weight.sources.v3.prompts import GEO_PROMPT, probe_parser, probe_prompt, probe_token_limit
     from records import model_devices, save_results, seed_all, timestamp
-    from space import prepare
-    from targets import Target
+    from code.GeoToken_Weight.sources.v3.space import prepare
+    from code.GeoToken_Weight.sources.v3.targets import Target
     from token_prefix import prefix_metadata
     prefix = prefix_metadata(0, 'source')
-    from token_selection import select
-    from reuse_selection import SelectionCache, restore_selection
+    from code.GeoToken_Weight.sources.v3.token_selection import select
+    from code.GeoToken_Weight.sources.v3.reuse_selection import SelectionCache, restore_selection
     from token_weighting import task_coefficient_total, token_loss_reduction
-    from geography import CoordinateChannel, FORMULAS
+    from code.GeoToken_Weight.sources.v3.geography import CoordinateChannel, FORMULAS
     from update_diagnostics import UpdateRecorder
-    from gradient_diagnostics import GradientRecorder
+    from code.GeoToken_Weight.sources.v3.gradient_diagnostics import GradientRecorder
     sys.path.append(str(Path(__file__).resolve().parents[2]))
-    from resume import check_probe_resume, save_run_metadata, skip_sample
+    from code.GeoToken_Weight.resume import check_probe_resume, save_run_metadata, skip_sample
     root = Path(args.output_dir)
     args.data_sha256 = hashlib.sha256(Path(args.data_path).read_bytes()).hexdigest()
     with Path(args.data_path).open() as handle:
@@ -194,7 +194,7 @@ def run(args):
         row.update(status='attributed', **mask_statistics(source_mask), iterations=args.iterations, optimization_seconds=optimized - prepared, attribution_seconds=calibration_seconds + optimized - prepared, optimization_tf_forward_calls=objective.tf_forward_calls, optimization_generation_calls=0, total_seconds=timestamp(devices) - started)
         write_json(directory / 'metrics.json', dict(row, image_size=space.image.size, patch_shape=list(x.shape), anyres_resolution=space.resolution))
         save_results(directory, result, x, b, masks, source_mask, space.image, ip, space.raw, regions, args.size)
-        save_dual(directory, branches, result, 'raw')
+        save_dual(directory, branches, result)
         rows.append(row)
         summarize()
         continue

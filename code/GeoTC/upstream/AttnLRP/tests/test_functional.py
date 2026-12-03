@@ -1,6 +1,6 @@
 import pytest
 import torch
-import lxt.explicit.functional as lf
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
 from torch.nn import functional as F
 import torch.nn as nn
 

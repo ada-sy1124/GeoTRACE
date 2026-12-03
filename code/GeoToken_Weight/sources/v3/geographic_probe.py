@@ -4,12 +4,12 @@ from pathlib import Path
 import numpy as np
 import torch
 from geo_eval import write_json
-from geography import CoordinateChannel, FORMULAS
-from prompts import GEO_PROMPT, probe_prompt
+from code.GeoToken_Weight.sources.v3.geography import CoordinateChannel, FORMULAS
+from code.GeoToken_Weight.sources.v3.prompts import GEO_PROMPT, probe_prompt
 from records import timestamp
 from representations import project_mask
-from sam_probes import mask_key
-from targets import Target, token_scores
+from code.GeoToken_Weight.sources.v3.sam_probes import mask_key
+from code.GeoToken_Weight.sources.v3.targets import Target, token_scores
 
 class ProbeEngine:
 

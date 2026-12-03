@@ -54,11 +54,11 @@ from transformers.models.phi3.configuration_phi3 import Phi3Config
 ######################### LXT #########################
 #######################################################
 
-from lxt.explicit.modules import RMSNormIdentity
-import lxt.explicit.functional as lf
-import lxt.explicit.modules as lm
-import lxt.explicit.rules as rules
-from lxt.explicit.core import Composite
+from code.GeoTC.upstream.AttnLRP.lxt.explicit.modules import RMSNormIdentity
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.functional as lf
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.modules as lm
+import code.GeoTC.upstream.AttnLRP.lxt.explicit.rules as rules
+from code.GeoTC.upstream.AttnLRP.lxt.explicit.core import Composite
 
 class ProjSiluMultiplication(nn.Module):
     def forward(self, a, b):

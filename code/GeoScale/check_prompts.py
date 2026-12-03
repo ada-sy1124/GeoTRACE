@@ -49,7 +49,7 @@ def main():
     sys.path.insert(0, str(source))
     import shared
     import prompts
-    import prompt
+    import code.GeoScale.prompt as prompt
     import prompt_runtime
     coordinate = importlib.import_module('coordinate_protocol')
     print('Python:', sys.executable)

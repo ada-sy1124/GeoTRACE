@@ -2,7 +2,7 @@
 
 import torch
 
-from raw_selection import paper_selection
+from code.GeoTC.raw.raw_selection import paper_selection
 
 
 class TokenizerView:

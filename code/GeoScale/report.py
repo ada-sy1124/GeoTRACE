@@ -6,8 +6,8 @@ from pathlib import Path
 from statistics import mean
 import math
 
-from originals import read, write
-from scoring import LEGACY_TOKEN_AUC_SCORING
+from code.GeoScale.originals import read, write
+from code.GeoScale.scoring import LEGACY_TOKEN_AUC_SCORING
 
 SCORES = ("Geo_I", "Geo_D", "Token_I", "Token_D",
           "Geo_C_I", "Geo_C_D", "mean_strength", "support_area", "high_strength_area", "attribution_seconds")

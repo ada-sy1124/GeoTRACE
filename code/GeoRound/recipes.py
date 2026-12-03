@@ -116,7 +116,7 @@ def candidate_recipe(options, common):
         probe_signal="distance" if options.core == "tf" else options.core, probe_answer_mode="coordinate",
         probe_mask_type="sam", probe_count=32, probe_area=m["probe_area"], geo_length_km=50.,
         exclude_coordinate_tokens=getattr(options, 'exclude_coordinate_tokens', 0),
-        method=options.method, regularizer=options.regularizer,
+        method=options.method,
         **optimization_defaults(options.model), record_updates=False,
         attribution_only=True)
     project = PROJECTS.get(options.core, "GeoToken_Weight")

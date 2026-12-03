@@ -2,9 +2,9 @@
 
 import torch
 
-from tf_core import PlainTF
-from dual_optimizer import task_gradient
-from targets import token_scores
+from code.GeoToken_Weight.sources.v3.tf_core import PlainTF
+from code.GeoToken_Weight.sources.v3.dual_optimizer import task_gradient
+from code.GeoToken_Weight.sources.v3.targets import token_scores
 from token_weighting import task_coefficient_total
 
 

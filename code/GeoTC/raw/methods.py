@@ -5,7 +5,7 @@ Modified from Tyler Lawson, Saeed khorram. https://github.com/saeed-khorram/IGOS
 """
 
 from torch.autograd import Variable
-from methods_helper import *
+from code.GeoTC.raw.methods_helper import *
 
 def iGOS_pp(
         args,

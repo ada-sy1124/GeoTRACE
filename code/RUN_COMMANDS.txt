@@ -1,7 +1,7 @@
 
 # 第一段：公共参数
 
-cd "/root/autodl-tmp/code/GeoScale"
+cd "/Applications/Documents/LVLM/code/GeoScale"
 unset MODEL_PATH
 export HF_ENDPOINT=https://hf-mirror.com
 OUT="$PWD/outputs_formal_w1"
@@ -20,7 +20,7 @@ COMMON=(
   --resume
 )
 OPT=(
-  --method iGOS++ --regularizer raw
+  --method iGOS++
   --size 32 --iterations 5 --ig_iter 10
   --momentum 5 --gamma 0.2
   --probe_mask_type sam --probe_count 32

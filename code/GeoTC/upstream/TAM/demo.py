@@ -1,9 +1,9 @@
 import os
 import torch
 from transformers import Qwen2VLForConditionalGeneration, AutoProcessor, AutoModelForImageTextToText
-from qwen_utils import process_vision_info
+from code.GeoTC.upstream.TAM.qwen_utils import process_vision_info
 from PIL import Image
-from tam import TAM
+from code.GeoTC.upstream.TAM.tam import TAM
 
 
 def tam_demo_for_qwen2_vl(image_path, prompt_text, save_dir='vis_results'):

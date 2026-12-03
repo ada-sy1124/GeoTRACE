@@ -17,8 +17,8 @@ def read_json(path):
 
 
 def run_targets(args, loaded, space, reference, image_path, directory, devices, sample_index):
-    from calibration import run_probes
-    from token_selection import select
+    from code.GeoToken_Weight.sources.v3.calibration import run_probes
+    from code.GeoToken_Weight.sources.v3.token_selection import select
     directory = Path(directory)
     rows = []
     for area in args.probe_areas:

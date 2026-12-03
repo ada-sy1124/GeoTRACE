@@ -48,8 +48,8 @@ def matching_reference(reference, candidates, prompt, parser=None):
     """Same-prompt evaluation uses the actual original answer, even when invalid."""
     if reference.get("prompt") == prompt:
         if parser is None:
-            from GeoToken_Weight.sources.v3.coordinate_protocol import parse_coordinate_answer
-            from GeoRound.geo_scoring import TERMINATORS
+            from code.GeoToken_Weight.sources.v3.coordinate_protocol import parse_coordinate_answer
+            from code.GeoRound.geo_scoring import TERMINATORS
             # Offline reuse has no tokenizer to decode the final token. Gemma's
             # saved text retains <end_of_turn>, unlike most other adapters.
             marker = next((m for m in TERMINATORS if reference["text"].rstrip().endswith(m)), None)
@@ -59,7 +59,7 @@ def matching_reference(reference, candidates, prompt, parser=None):
         return dict(parsed, prompt=prompt, reference_source="original_answer")
     for candidate in candidates:
         if candidate is not None and candidate.get("prompt") == prompt:
-            from GeoRound.coordinate_output import parse_coordinate_answer
+            from code.GeoRound.coordinate_output import parse_coordinate_answer
             return parse_coordinate_answer(candidate)
     return None
 

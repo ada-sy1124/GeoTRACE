@@ -52,7 +52,6 @@ def arguments(argv=None):
     p.add_argument('--ig_iter', type=int)
     p.add_argument('--lr', type=float)
     p.add_argument('--momentum', type=float)
-    p.add_argument('--regularizer', '--regularization', choices=('raw',), default='raw')
     p.add_argument('--L1', type=float)
     p.add_argument('--L2', type=float)
     p.add_argument('--L3', type=float)
@@ -67,6 +66,8 @@ def arguments(argv=None):
     a = p.parse_args(argv)
     apply_optimization_defaults(a)
     vars(a).update(fixed_objective_metadata(a.core))
+    # Saved provenance only: Space.penalties always uses the fixed RAW formula.
+    a.regularizer = 'raw'
     a.token_threshold = 0.0
     if a.reuse_selection_from and a.mode != 'attribute':
         p.error('reuse_selection_from is only for attribution, not a new area experiment')

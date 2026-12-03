@@ -10,7 +10,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from geo_eval import decode_answer
+from code.GeoToken_Weight.sources.v3.raw.geo_eval import decode_answer
 
 
 class DevicePlacement(ast.NodeTransformer):
@@ -104,7 +104,7 @@ class RawImage:
 
     @torch.no_grad()
     def generate(self, image):
-        from GeoRound.coordinate_generation import generation_kwargs
+        from code.GeoRound.coordinate_generation import generation_kwargs
         inputs = self.inputs_for(image)
         output = self.model.generate(**inputs, do_sample=False, num_beams=1, use_cache=True,
                                      max_new_tokens=self.max_new_tokens, return_dict_in_generate=False,

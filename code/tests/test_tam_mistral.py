@@ -33,7 +33,7 @@ from prompt import GEO_PROMPT
 # runner's real GeoTC imports when reusing only its small-model constructors.
 _paths = list(sys.path)
 try:
-    from mistral_fixtures import TinyTekken, mistral_fixture, hooks
+    from code.tests.mistral_fixtures import TinyTekken, mistral_fixture, hooks
 finally:
     sys.path[:] = _paths
 

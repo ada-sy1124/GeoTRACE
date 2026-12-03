@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from originals import runner, flags
+from code.GeoScale.originals import runner, flags
 
 
 def arguments(argv=None):
@@ -49,7 +49,7 @@ def main(argv=None):
               "balanced effective-area score included.\n"
               "Reuse saved coordinates; fill missing evaluations only; attribution is unchanged.")
         return
-    from rescore import evaluate
+    from code.GeoScale.rescore import evaluate
     evaluate(args, extra, source, selection, root)
 
 

@@ -146,8 +146,8 @@ class SelectionCache:
 
 def restore_selection(args, space, reference, saved):
     """Keep historical positions/corr values; always use the fixed W1 reduction."""
-    from targets import Target
-    from token_selection import select
+    from code.GeoToken_Weight.sources.v3.targets import Target
+    from code.GeoToken_Weight.sources.v3.token_selection import select
     from token_weighting import reference_token_count, task_coefficient_total, token_loss_reduction, fixed_objective_metadata
 
     target = Target.for_attribution(space.teacher.processor.tokenizer, reference,
