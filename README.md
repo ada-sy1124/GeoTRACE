@@ -1,5 +1,4 @@
-GeoTRACE
-Token Relevance Attribution through Coordinate Evidence
+GeoTRACE: Token Relevance Attribution through Coordinate Evidence
 =======================================================
 
 GeoTRACE explains image-geolocation predictions of frozen vision-language
@@ -9,11 +8,17 @@ perturbation area, and selects positively associated tokens. Their weighted
 log-probabilities guide continuous-mask optimization adapted from RAW/iGOS++.
 
 This repository is the independent GeoToken_FinalRun_2 experiment project.
-It includes Distance (GeoTRACE), RAW, LLaVA-CAM, AttnLRP, TAM, a matched plain-TF
+It includes Distance (GeoTRACE), RAW(IGOS++[w]), LLaVA-CAM, AttnLRP, TAM, a matched plain-TF
 control, and shared evaluation. Model checkpoints, images, SAM masks and
 experiment results are not prerequisites to importing the command parsers,
 but are required for model runs. Other GeoToken project directories are not
 runtime dependencies.
+
+
+
+<img width="4153" height="1413" alt="distance_vs_area_en" src="https://github.com/user-attachments/assets/5efd825a-8e7f-4e3d-b008-86df529adee0" />
+
+
 
 Current objective: fixed W1
 ---------------------------
